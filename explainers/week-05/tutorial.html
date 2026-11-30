@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 5 · Knowledge representation tutorial — Q&amp;A</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="5" data-kind="tutorial">
+<main class="content">
+<p class="tag">Week 5 · Tutorial weeks 5–6: Knowledge representation and reasoning</p>
+<h1>KR tutorial: questions &amp; answers</h1>
+<p class="lede">Definitions, conversion to clausal form (CNF), truth tables, and a resolution proof.</p>
+<p class="small muted">Sheet: <code>weeks/week-05-knowledge-representation/tutorial/Tutorial-05-Knowledge-Representation.docx</code>. Week 6 is career/engagement week, with no lectures or tutorials. Check your work with the converter, truth-table and resolution widgets on <a href="explained.html">Week 5 explained</a>. (The sheet points to a “Tutorial week 7 interactive guide”, which isn't in this repository.)</p>
+<h2 id="questions">Questions</h2>
+<span class="qa-intro-end"></span>
+
+<article class="qa" id="q1">
+  <h3>Q1. Definitions</h3>
+  <p>Define: logic, inference, model, satisfiability, validity, completeness, entailment, propositional logic, first-order logic, resolution, existential/universal quantification, forward/backward chaining, declarative vs procedural.</p>
+  <div class="qa-a"><ul>
+    <li><b>Logic</b>: a formal language (syntax + semantics) for representing information so that conclusions can be drawn.</li>
+    <li><b>Inference</b>: deriving new sentences from existing ones (ideally soundly).</li>
+    <li><b>Model</b>: one possible world, i.e. an assignment of true/false to every symbol (in FOL, a domain of objects plus an interpretation).</li>
+    <li><b>Satisfiability</b>: a sentence is satisfiable if it's true in at least one model.</li>
+    <li><b>Validity</b>: a sentence is valid (a tautology) if it's true in every model.</li>
+    <li><b>Completeness</b>: an inference procedure is complete if it can derive every sentence that is entailed. (<b>Soundness</b>: it derives only entailed sentences.)</li>
+    <li><b>Entailment</b>: KB ⊨ α iff α is true in every model where KB is true.</li>
+    <li><b>Propositional logic</b>: logic of whole facts (symbols that are true/false) joined by ¬ ∧ ∨ ⇒ ⇔.</li>
+    <li><b>First-order logic</b>: adds objects, relations, functions, variables and quantifiers, e.g. ∀x Brother(x, y) ⇒ Sibling(x, y).</li>
+    <li><b>Resolution</b>: an inference rule that combines two clauses with complementary literals into a resolvent; with refutation (add ¬α, derive the empty clause) it's complete for propositional logic.</li>
+    <li><b>Universal ∀</b>: “for all x”, like a big conjunction. <b>Existential ∃</b>: “there exists an x”, like a big disjunction.</li>
+    <li><b>Forward chaining</b>: data-driven; fire rules whose premises are known until the query appears. <b>Backward chaining</b>: goal-driven; work back from the query to sub-goals.</li>
+    <li><b>Declarative vs procedural</b>: declarative states <i>what is true</i> (facts and rules; the inference engine works out how), as in logic/Prolog. Procedural states <i>how to compute</i> step by step (ordinary code).</li>
+  </ul></div>
+</article>
+
+<article class="qa" id="q2">
+  <h3>Q2. Convert to clausal form</h3>
+  <p>S1: E ⇒ D. &nbsp; S2: C ∧ F ⇒ ¬B. &nbsp; S3: A ⇔ (B ∨ E).</p>
+  <div class="qa-hint">Four steps: eliminate ⇔, eliminate ⇒, push ¬ inwards, distribute ∨ over ∧. S1 and S2 only need step 2 (and De Morgan for S2).</div>
+  <div class="qa-a">
+    <p><b>S1</b>: E ⇒ D ≡ ¬E ∨ D. Clause <b>{¬E, D}</b>.</p>
+    <p><b>S2</b>: C ∧ F ⇒ ¬B ≡ ¬(C ∧ F) ∨ ¬B ≡ ¬C ∨ ¬F ∨ ¬B (De Morgan). Clause <b>{¬C, ¬F, ¬B}</b>.</p>
+    <p><b>S3</b>:</p>
+    <ol>
+      <li>Eliminate ⇔: (A ⇒ (B ∨ E)) ∧ ((B ∨ E) ⇒ A)</li>
+      <li>Eliminate ⇒: (¬A ∨ B ∨ E) ∧ (¬(B ∨ E) ∨ A)</li>
+      <li>Move ¬ in: (¬A ∨ B ∨ E) ∧ ((¬B ∧ ¬E) ∨ A)</li>
+      <li>Distribute: (¬A ∨ B ∨ E) ∧ (¬B ∨ A) ∧ (¬E ∨ A)</li>
+    </ol>
+    <p>Clauses <b>{¬A, B, E}, {¬B, A}, {¬E, A}</b>.</p>
+    <p><b>Full clause set:</b> {¬E, D}, {¬C, ¬F, ¬B}, {¬A, B, E}, {A, ¬B}, {A, ¬E}.</p>
+  </div>
+</article>
+
+<article class="qa" id="q3a">
+  <h3>Q3a. Valid, satisfiable or unsatisfiable? (truth table)</h3>
+  <p>[(Study ⇒ Pass) ∨ (Persistence ⇒ Pass)] ⇒ [(Study ∧ Persistence) ⇒ Pass]</p>
+  <div class="qa-hint">Three symbols, so 8 rows. The only way an implication X ⇒ Y can be false is X true and Y false. When is the right-hand side false?</div>
+  <div class="qa-a">
+    <p>Let S = Study, R = Persistence, P = Pass. LHS = (S ⇒ P) ∨ (R ⇒ P); RHS = (S ∧ R) ⇒ P.</p>
+    <div class="tablewrap"><table class="small">
+      <tr><th>S</th><th>R</th><th>P</th><th>S⇒P</th><th>R⇒P</th><th>LHS</th><th>S∧R</th><th>RHS</th><th>LHS ⇒ RHS</th></tr>
+      <tr><td>F</td><td>F</td><td>F</td><td>T</td><td>T</td><td>T</td><td>F</td><td>T</td><td>T</td></tr>
+      <tr><td>F</td><td>F</td><td>T</td><td>T</td><td>T</td><td>T</td><td>F</td><td>T</td><td>T</td></tr>
+      <tr><td>F</td><td>T</td><td>F</td><td>T</td><td>F</td><td>T</td><td>F</td><td>T</td><td>T</td></tr>
+      <tr><td>F</td><td>T</td><td>T</td><td>T</td><td>T</td><td>T</td><td>F</td><td>T</td><td>T</td></tr>
+      <tr><td>T</td><td>F</td><td>F</td><td>F</td><td>T</td><td>T</td><td>F</td><td>T</td><td>T</td></tr>
+      <tr><td>T</td><td>F</td><td>T</td><td>T</td><td>T</td><td>T</td><td>F</td><td>T</td><td>T</td></tr>
+      <tr><td>T</td><td>T</td><td>F</td><td>F</td><td>F</td><td><b>F</b></td><td>T</td><td><b>F</b></td><td>T</td></tr>
+      <tr><td>T</td><td>T</td><td>T</td><td>T</td><td>T</td><td>T</td><td>T</td><td>T</td><td>T</td></tr>
+    </table></div>
+    <p>The sentence is true in all 8 rows, so it is <b>valid</b> (and therefore also satisfiable). The only row where RHS is false (S = T, R = T, P = F) is also the only row where LHS is false, so “T ⇒ F” never happens.</p>
+  </div>
+</article>
+
+<article class="qa" id="q3b">
+  <h3>Q3b. Convert each side to CNF. How does that confirm (a)?</h3>
+  <div class="qa-a">
+    <p><b>LHS</b>: (S ⇒ P) ∨ (R ⇒ P) ≡ (¬S ∨ P) ∨ (¬R ∨ P) ≡ <b>¬S ∨ ¬R ∨ P</b> (associativity; drop the duplicate P).</p>
+    <p><b>RHS</b>: (S ∧ R) ⇒ P ≡ ¬(S ∧ R) ∨ P ≡ <b>¬S ∨ ¬R ∨ P</b> (De Morgan).</p>
+    <p>Both sides reduce to the <b>same clause</b>, so they are logically equivalent, and any sentence of the form X ⇒ X is valid (X ⇒ X ≡ ¬X ∨ X, which is always true). That confirms (a). Intuitively: “if either one alone guarantees a pass, then having both guarantees it”, and in fact the converse holds too.</p>
+  </div>
+</article>
+
+<article class="qa" id="q3c">
+  <h3>Q3c. Prove (a) using resolution</h3>
+  <div class="qa-hint">To prove a sentence valid by refutation, negate the <i>whole</i> sentence and derive the empty clause. ¬(X ⇒ Y) ≡ X ∧ ¬Y.</div>
+  <div class="qa-a">
+    <p>Negate the sentence: ¬(LHS ⇒ RHS) ≡ LHS ∧ ¬RHS. In CNF:</p>
+    <ul><li>LHS gives clause 1: <b>¬S ∨ ¬R ∨ P</b></li><li>¬RHS = ¬(¬S ∨ ¬R ∨ P) = S ∧ R ∧ ¬P gives clauses 2: <b>S</b>, 3: <b>R</b>, 4: <b>¬P</b></li></ul>
+    <ol start="5">
+      <li>Resolve 1 and 2 on S: <b>¬R ∨ P</b></li>
+      <li>Resolve 5 and 3 on R: <b>P</b></li>
+      <li>Resolve 6 and 4 on P: <b>□</b> (empty clause)</li>
+    </ol>
+    <p>Assuming the sentence is false leads to a contradiction, so the sentence is <b>valid</b>. (The resolution widget's “Tutorial Q3c” preset produces this same 3-step proof.)</p>
+  </div>
+</article>
+
+<article class="qa" id="q4">
+  <h3>Q4. Is there a contradiction in the clauses of Q2?</h3>
+  <div class="qa-hint">A contradiction means the clause set is unsatisfiable. Can you find one assignment that makes every clause true?</div>
+  <div class="qa-a">
+    <p><b>No.</b> The clause set {¬E, D}, {¬C, ¬F, ¬B}, {¬A, B, E}, {A, ¬B}, {A, ¬E} is <b>satisfiable</b>. For example, make every symbol false: ¬E ✓, ¬C ✓, ¬A ✓, ¬B ✓, ¬E ✓. Every clause has a true literal.</p>
+    <p>Consistently, resolution can never derive the empty clause from them: the resolution widget saturates at 20 clauses without □. (Resolution is sound, so it can only derive □ from an unsatisfiable set.)</p>
+  </div>
+</article>
+
+<article class="qa" id="q5">
+  <h3>Q5. Forward vs backward chaining (from the lecture KB)</h3>
+  <p>KB: P ⇒ Q; L ∧ M ⇒ P; B ∧ L ⇒ M; A ∧ P ⇒ L; A ∧ B ⇒ L; A; B. Show how each method proves Q.</p>
+  <div class="qa-a">
+    <p><b>Forward</b>: known {A, B} → A ∧ B ⇒ L gives L → B ∧ L ⇒ M gives M → L ∧ M ⇒ P gives P → (A ∧ P ⇒ L adds nothing new) → P ⇒ Q gives <b>Q</b>.</p>
+    <p><b>Backward</b>: Q? needs P (P ⇒ Q). P? needs L and M. L? Try A ∧ P ⇒ L: needs P, which is already on the goal stack, so skip to avoid a loop. Try A ∧ B ⇒ L: A ✓, B ✓, so L ✓. M? B ∧ L ⇒ M: B ✓, L ✓ (already proved), so M ✓. So P ✓ and <b>Q ✓</b>.</p>
+    <p class="small muted">Extra practice question built from the lecture's example. Step through it in the chaining widget.</p>
+  </div>
+</article>
+</main>
+</body>
+</html>

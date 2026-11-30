@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 2 · Search — explained simply</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="2" data-kind="explained">
+<main class="content">
+<p class="tag">Week 2 · Lecture 2 · Search (Russell &amp; Norvig ch. 3–4)</p>
+<h1>Search, explained simply</h1>
+<p class="lede">How a computer finds a route, a plan or a solution by exploring possibilities systematically: blind (uninformed) search first, then search guided by a heuristic, ending with A*.</p>
+<p class="small muted">Source: <code>weeks/week-02-search/lecture/Lecture-02-Search.pdf</code>. Practised in the week-3 tutorial.</p>
+
+<div class="callout analogy"><b>The analogy for this page: a tourist in Romania</b>
+<p>You're on holiday in <b>Arad</b> and your flight leaves tomorrow from <b>Bucharest</b>. You have a road map but no sat-nav. Every search algorithm below is just a different <i>strategy for deciding which town to look at next</i> on that map.</p></div>
+
+<h2 id="problem">1. Turning a problem into a search problem</h2>
+<p>Before searching we <b>formulate</b> the problem (covered again in week 4):</p>
+<div class="tablewrap"><table>
+<tr><th>Ingredient</th><th>Meaning</th><th>Romania example</th></tr>
+<tr><td><b>State</b></td><td>A description of one situation</td><td>“I am in Sibiu”</td></tr>
+<tr><td><b>Initial state</b></td><td>Where you start</td><td>In Arad</td></tr>
+<tr><td><b>Actions / successor function</b></td><td>What you can do from a state, and where it leads</td><td>S(Arad) = {go to Zerind, go to Sibiu, go to Timisoara}</td></tr>
+<tr><td><b>Goal test</b></td><td>Am I done?</td><td>State = Bucharest</td></tr>
+<tr><td><b>Path cost</b></td><td>Sum of step costs c(x, a, y) ≥ 0</td><td>Kilometres driven</td></tr>
+</table></div>
+<p>The <b>state space</b> is every state reachable from the start. A <b>solution</b> is a sequence of actions from the initial state to a goal; the <b>optimal</b> solution has the lowest path cost.</p>
+
+<h3>States vs nodes</h3>
+<p>A <b>state</b> is a configuration of the world (“in Sibiu”). A <b>node</b> is a bookkeeping object in the <b>search tree</b>: it stores a state <i>plus</i> its parent, the action that got there, its depth and its path cost g(n). The same state can appear in many nodes. You can reach Sibiu by different routes, and each route is a different node.</p>
+<div class="callout recap"><b>Recap</b><p>Formulate: initial state, actions, goal test, path cost. The search tree is made of nodes; nodes contain states plus parent, action, depth and g(n). States don't have parents.</p></div>
+
+<h2 id="tree-search">2. Tree search and the fringe</h2>
+<p>All the uninformed algorithms share one loop. Keep a list of nodes waiting to be explored, called the <b>fringe</b> (or frontier). Repeatedly take one out; if it's the goal, stop; otherwise <b>expand</b> it (generate its children) and add them to the fringe. <b>The only thing that differs between algorithms is which node you take out next.</b></p>
+<pre><code>function TREE-SEARCH(problem, strategy):
+  fringe ← [initial node]
+  loop:
+    if fringe is empty: return failure
+    node ← choose a node from fringe according to strategy
+    if node contains a goal state: return solution
+    expand node and add its children to the fringe</code></pre>
+<ul>
+  <li><b>Breadth-first (BFS)</b>: fringe is a <b>FIFO queue</b>. New nodes go to the back, so you expand the <i>shallowest</i> node first.</li>
+  <li><b>Depth-first (DFS)</b>: fringe is a <b>LIFO stack</b>. New nodes go to the front, so you expand the <i>deepest</i> node first.</li>
+  <li><b>Depth-limited (DLS)</b>: DFS, but nodes at depth <i>l</i> are treated as having no children.</li>
+  <li><b>Iterative deepening (IDS)</b>: run DLS with l = 0, 1, 2, … until a solution appears.</li>
+</ul>
+
+<figure class="widget" id="w-tree">
+  <figcaption class="w-title">Step through BFS, DFS, DLS and IDS</figcaption>
+  <div class="controls">
+    <label>Algorithm <select id="t-alg"><option value="bfs">Breadth-first</option><option value="dfs">Depth-first</option><option value="dls">Depth-limited</option><option value="ids">Iterative deepening</option></select></label>
+    <label>Goal <select id="t-goal"></select></label>
+    <label>Depth limit l <input type="range" id="t-lim" min="0" max="3" value="2"> <span id="t-limv">2</span></label>
+  </div>
+  <div class="controls">
+    <button class="btn" type="button" id="t-step">Step ▶</button>
+    <button class="btn ghost" type="button" id="t-run">Run to end</button>
+    <button class="btn ghost" type="button" id="t-reset">Reset</button>
+  </div>
+  <svg class="viz" id="t-svg" viewBox="0 0 640 250" role="img" aria-label="Binary search tree A to O; nodes are highlighted as they are expanded"></svg>
+  <div class="legend"><span style="--sw:var(--accent)">being expanded</span><span style="--sw:var(--wonder-bd)">already expanded</span><span style="--sw:var(--warn-bd)">in the fringe</span><span style="--sw:var(--good)">goal</span></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> with goal M, BFS sweeps level by level and its fringe grows wide (memory hungry). DFS dives down the left side with a short fringe (linear memory) but wanders far from a shallow goal. IDS repeats the top levels, yet still finds the <i>shallowest</i> goal using little memory. That's why it's the recommended uninformed method. Start DFS and compare to the lecture: fringe [B,C] → [D,E,C] → [H,I,E,C] → [I,E,C] → [E,C].</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-tree"), svg = AAI.$("#t-svg");
+  var L = "ABCDEFGHIJKLMNO".split("");
+  var kids = {}; L.forEach(function (c, i) { var a = 2 * i + 1, b = 2 * i + 2; kids[c] = a < 15 ? [L[a], L[b]] : []; });
+  var depth = {}; L.forEach(function (c, i) { depth[c] = Math.floor(Math.log2(i + 1)); });
+  var pos = {}; L.forEach(function (c, i) { var d = depth[c], k = i + 1 - Math.pow(2, d), n = Math.pow(2, d); pos[c] = [20 + (k + 0.5) * 600 / n, 30 + d * 62]; });
+  var goalSel = AAI.$("#t-goal"); L.forEach(function (c) { goalSel.appendChild(AAI.el("option", { value: c, text: c })); }); goalSel.value = "M";
+  var trace = [], k = 0;
+  function dls(goal, lim, out, note) {
+    var fr = ["A"]; var exp = [];
+    while (fr.length) {
+      var n = fr.shift();
+      if (n === goal) { out.push({ cur: n, fr: fr.slice(), exp: exp.slice(), found: true, note: note }); return true; }
+      exp.push(n);
+      var ch = depth[n] < lim ? kids[n] : [];
+      fr = ch.concat(fr);
+      out.push({ cur: n, fr: fr.slice(), exp: exp.slice(), note: note + (depth[n] >= lim && kids[n].length ? " (" + n + " is at the limit: no children)" : "") });
+    }
+    return false;
+  }
+  function build() {
+    var alg = AAI.$("#t-alg").value, goal = goalSel.value, lim = +AAI.$("#t-lim").value; trace = []; k = 0;
+    if (alg === "bfs" || alg === "dfs") {
+      var fr = ["A"], exp = [];
+      while (fr.length) {
+        var n = fr.shift();
+        if (n === goal) { trace.push({ cur: n, fr: fr.slice(), exp: exp.slice(), found: true, note: "" }); break; }
+        exp.push(n);
+        fr = alg === "bfs" ? fr.concat(kids[n]) : kids[n].concat(fr);
+        trace.push({ cur: n, fr: fr.slice(), exp: exp.slice(), note: "" });
+      }
+    } else if (alg === "dls") { if (!dls(goal, lim, trace, "l=" + lim)) trace.push({ cur: null, fr: [], exp: trace.length ? trace[trace.length - 1].exp : [], cutoff: true, note: "l=" + lim }); }
+    else { for (var l = 0; l <= 3; l++) { if (dls(goal, l, trace, "IDS iteration with l=" + l)) break; } }
+  }
+  function draw() {
+    AAI.clear(svg);
+    var s = k > 0 ? trace[k - 1] : { cur: null, fr: ["A"], exp: [], note: "" };
+    L.forEach(function (c) { kids[c].forEach(function (d) { AAI.svg("line", { x1: pos[c][0], y1: pos[c][1], x2: pos[d][0], y2: pos[d][1], class: "edge" }, svg); }); });
+    L.forEach(function (c) {
+      var cls = "node";
+      if (s.exp.indexOf(c) >= 0) cls += " visited";
+      if (s.fr.indexOf(c) >= 0) cls += " frontier";
+      if (c === s.cur) cls = "node current";
+      if (c === goalSel.value) cls += " goal";
+      AAI.svg("circle", { cx: pos[c][0], cy: pos[c][1], r: 15, class: cls }, svg);
+      AAI.svg("text", { x: pos[c][0], y: pos[c][1] + 4, "text-anchor": "middle", class: c === s.cur ? "on-accent" : "ink", text: c }, svg);
+    });
+    var msg;
+    if (k === 0) msg = "Start: fringe = [A]. Press <b>Step</b>.";
+    else if (s.found) msg = "<span class='ok'>Goal " + s.cur + " found</span> after expanding " + s.exp.length + " nodes. " + (s.note ? "(" + s.note + ") " : "") + "Fringe left: [" + s.fr.join(", ") + "].";
+    else if (s.cutoff) msg = "<span class='no'>Cutoff</span>: the goal is deeper than l=" + AAI.$("#t-lim").value + ", so depth-limited search fails. (IDS would now try a bigger limit.)";
+    else msg = (s.note ? "<i>" + s.note + "</i> · " : "") + "Expanded <b>" + s.cur + "</b> → fringe = [" + s.fr.join(", ") + "] (size " + s.fr.length + ")";
+    AAI.live(W, msg + (k > 0 ? " · step " + k + "/" + trace.length : ""));
+    AAI.$("#t-step").disabled = k >= trace.length;
+  }
+  function reset() { AAI.$("#t-limv").textContent = AAI.$("#t-lim").value; build(); draw(); }
+  AAI.$("#t-step").addEventListener("click", function () { if (k < trace.length) k++; draw(); });
+  AAI.$("#t-run").addEventListener("click", function () { k = trace.length; draw(); });
+  AAI.$("#t-reset").addEventListener("click", reset);
+  ["#t-alg", "#t-goal", "#t-lim"].forEach(function (id) { AAI.$(id).addEventListener("input", reset); AAI.$(id).addEventListener("change", reset); });
+  reset();
+});
+</script>
+<div class="mcq" data-answer="2"><p class="q">DFS on the lecture tree has fringe = [E, C]. “What is next??” What does the fringe look like after the next step?</p>
+<ol><li>[C, F, G]</li><li>[C, J, K]</li><li>[J, K, C]</li><li>[E, C, J, K]</li></ol>
+<p class="mcq-explain">DFS removes the front node E, expands it, and puts its children J, K at the <b>front</b> (LIFO): [J, K, C]. Option 1 is what BFS-style “take C next” would look like; option 2 is FIFO order.</p></div>
+<div class="callout recap"><b>Recap</b><p>Same loop, different fringe: FIFO queue = BFS, LIFO stack = DFS. DLS adds a depth cut-off; IDS repeats DLS with growing limits.</p></div>
+
+<h2 id="measuring">3. Measuring a strategy: complete, optimal, time, space</h2>
+<div class="tablewrap"><table>
+<tr><th>Criterion</th><th>Question it answers</th></tr>
+<tr><td><b>Complete</b></td><td>Does it always find a solution if one exists (and report failure if not)?</td></tr>
+<tr><td><b>Optimal</b></td><td>Does it always find the lowest-cost solution?</td></tr>
+<tr><td><b>Time complexity</b></td><td>How many nodes are generated/expanded?</td></tr>
+<tr><td><b>Space complexity</b></td><td>The maximum number of nodes held in memory at once</td></tr>
+</table></div>
+<p>Measured using <b>b</b> = branching factor (max children per node), <b>d</b> = depth of the shallowest/least-cost solution, <b>m</b> = maximum depth of the space (may be ∞), <b>l</b> = depth limit, <b>C*</b> = cost of the optimal path. This is Big-O thinking: how cost grows as the problem grows.</p>
+
+<figure class="widget" id="w-cx">
+  <figcaption class="w-title">Feel exponential growth</figcaption>
+  <div class="controls">
+    <label>b <input type="range" id="cx-b" min="2" max="10" value="10"> <span id="cx-bv"></span></label>
+    <label>d <input type="range" id="cx-d" min="1" max="14" value="8"> <span id="cx-dv"></span></label>
+    <label>m <input type="range" id="cx-m" min="1" max="20" value="12"> <span id="cx-mv"></span></label>
+  </div>
+  <div class="tablewrap"><table id="cx-t"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> assuming 1 KB per node and 100,000 nodes a second (the lecture's “100 MB/sec”), BFS at b=10, d=8 needs about a terabyte of memory. <b>Space is the big problem</b> for BFS. DFS's memory stays tiny (b·m) but its time depends on m, which can dwarf d. IDS gets BFS-like time with DFS-like space. The KB-per-node figure is an assumption for illustration.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-cx");
+  function human(n, unit) { var u = unit === "B" ? ["B", "KB", "MB", "GB", "TB", "PB", "EB"] : ["", "thousand", "million", "billion", "trillion", "quadrillion", "quintillion"]; var i = 0; while (n >= 1000 && i < u.length - 1) { n /= 1000; i++; } return (n < 10 ? n.toFixed(1) : Math.round(n)) + " " + u[i]; }
+  function secs(s) { if (s < 1) return "< 1 second"; if (s < 120) return Math.round(s) + " seconds"; if (s < 7200) return Math.round(s / 60) + " minutes"; if (s < 172800) return Math.round(s / 3600) + " hours"; if (s < 63072000) return Math.round(s / 86400) + " days"; return human(s / 31536000) + " years"; }
+  function draw() {
+    var b = +AAI.$("#cx-b").value, d = +AAI.$("#cx-d").value, m = Math.max(+AAI.$("#cx-m").value, d);
+    AAI.$("#cx-m").value = m;
+    AAI.$("#cx-bv").textContent = b; AAI.$("#cx-dv").textContent = d; AAI.$("#cx-mv").textContent = m;
+    var bfs = 0; for (var i = 0; i <= d; i++) bfs += Math.pow(b, i); bfs += b * (Math.pow(b, d) - 1);
+    var dfsT = 0; for (i = 0; i <= m; i++) dfsT += Math.pow(b, i);
+    var ids = 0; for (i = 0; i <= d; i++) ids += (d + 1 - i) * Math.pow(b, i);
+    var rows = [["Breadth-first", bfs, bfs, "Yes (finite b)", "Yes if step costs equal"], ["Depth-first", dfsT, b * m, "No (infinite/looping spaces)", "No"], ["Iterative deepening", ids, b * d, "Yes", "Yes if step costs equal"]];
+    var t = AAI.clear(AAI.$("#cx-t"));
+    t.appendChild(AAI.el("tr", {}, ["Algorithm", "Nodes generated (time)", "Time at 100k nodes/s", "Max nodes in memory", "Memory at 1 KB/node", "Complete?", "Optimal?"].map(function (h) { return AAI.el("th", { text: h }); })));
+    rows.forEach(function (r) { t.appendChild(AAI.el("tr", {}, [r[0], human(r[1]), secs(r[1] / 1e5), human(r[2]), human(r[2] * 1000, "B"), r[3], r[4]].map(function (v, j) { return AAI.el("td", { class: j > 0 && j < 5 ? "num" : "", text: v }); }))); });
+    AAI.live(W, "With b=" + b + ", d=" + d + ": BFS keeps ~" + human(bfs) + " nodes in memory; IDS keeps only " + b * d + ". IDS generates about " + (ids / bfs < 1 ? (100 * ids / bfs).toFixed(0) + "% as many" : (ids / bfs).toFixed(1) + "× as many") + " nodes as BFS. Re-visiting the shallow levels is cheap because most nodes are at the bottom.");
+  }
+  ["#cx-b", "#cx-d", "#cx-m"].forEach(function (id) { AAI.$(id).addEventListener("input", draw); }); draw();
+});
+</script>
+<h3>The comparison table from the lecture</h3>
+<div class="tablewrap"><table>
+<tr><th>Criterion</th><th>Breadth-first</th><th>Uniform-cost</th><th>Depth-first</th><th>Depth-limited</th><th>Iterative deepening</th></tr>
+<tr><td>Complete?</td><td>Yes</td><td>Yes</td><td>No</td><td>Yes, if l ≥ d</td><td>Yes</td></tr>
+<tr><td>Time</td><td>b<sup>d+1</sup></td><td>b<sup>⌈C*/ε⌉</sup></td><td>b<sup>m</sup></td><td>b<sup>l</sup></td><td>b<sup>d</sup></td></tr>
+<tr><td>Space</td><td>b<sup>d+1</sup></td><td>b<sup>⌈C*/ε⌉</sup></td><td>b·m</td><td>b·l</td><td>b·d</td></tr>
+<tr><td>Optimal?</td><td>Yes*</td><td>Yes</td><td>No</td><td>No</td><td>Yes*</td></tr>
+</table></div>
+<p class="small muted">* if every step costs the same. Uniform-cost search (UCS) expands the cheapest g(n) first; ε is the smallest step cost. The extracted slide garbles the UCS cells, so they're shown here in the standard Russell &amp; Norvig form.</p>
+<div class="callout recap"><b>Recap</b><p>BFS: complete and optimal (equal costs) but exponential <i>memory</i>. DFS: linear memory but incomplete and not optimal. IDS: the best of both for uninformed search.</p></div>
+
+<h2 id="repeated">4. Repeated states and graph search</h2>
+<p>If two different action sequences reach the same state, tree search treats them as different nodes and explores both. On some problems that turns a linear problem into an exponential one. <b>Graph search</b> fixes it with a <b>closed set</b>: remember every state already expanded and skip it if it comes up again.</p>
+<pre><code>closed ← empty set
+...
+node ← REMOVE-FRONT(fringe)
+if GOAL-TEST(node.state): return node
+if node.state not in closed:
+    add node.state to closed
+    fringe ← INSERT-ALL(EXPAND(node), fringe)</code></pre>
+<figure class="widget" id="w-rep">
+  <figcaption class="w-title">Tree search vs graph search on a chain of “diamonds”</figcaption>
+  <div class="controls"><label>Number of states in the chain n <input type="range" id="rep-n" min="2" max="40" value="6"> <span id="rep-nv"></span></label></div>
+  <svg class="viz" id="rep-svg" viewBox="0 0 640 120" role="img" aria-label="Chain of states where each state has two actions leading to the next state"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> every state has <i>two</i> ways to reach the next one (the lecture's A→B→C→D picture). Tree search makes 2<sup>k</sup> nodes at depth k; graph search touches each of the n states once. The lecture's point: “graph search can be exponentially more efficient than tree search.”</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-rep"), svg = AAI.$("#rep-svg");
+  function draw() {
+    var n = +AAI.$("#rep-n").value; AAI.$("#rep-nv").textContent = n; AAI.clear(svg);
+    var shown = Math.min(n, 9), gap = 600 / (shown - 1 || 1);
+    for (var i = 0; i < shown; i++) {
+      var x = 20 + i * gap;
+      if (i < shown - 1) { AAI.svg("path", { d: "M" + (x + 14) + " 60 Q" + (x + gap / 2) + " 25 " + (x + gap - 14) + " 60", class: "edge" }, svg); AAI.svg("path", { d: "M" + (x + 14) + " 60 Q" + (x + gap / 2) + " 95 " + (x + gap - 14) + " 60", class: "edge" }, svg); }
+      AAI.svg("circle", { cx: x, cy: 60, r: 14, class: "node" }, svg);
+      AAI.svg("text", { x: x, y: 64, "text-anchor": "middle", class: "ink", text: i === shown - 1 && n > shown ? "…" : String.fromCharCode(65 + (i % 26)) }, svg);
+    }
+    var tree = 0; for (var k = 0; k < n; k++) tree += Math.pow(2, k);
+    AAI.live(W, "Tree search generates up to <b>" + (tree > 1e12 ? tree.toExponential(2) : tree.toLocaleString()) + "</b> nodes to reach the last state; graph search expands just <b>" + n + "</b> states.");
+  }
+  AAI.$("#rep-n").addEventListener("input", draw); draw();
+});
+</script>
+<div class="callout recap"><b>Recap</b><p>Failing to detect repeated states can be exponentially wasteful. Graph search keeps a closed (explored) set so each state is expanded at most once.</p></div>
+
+<h2 id="heuristics">5. Heuristics: informed search</h2>
+<p>Uninformed search only uses the problem definition. Our tourist can do better with a <b>hint</b>: a road sign showing the <i>straight-line distance</i> to Bucharest. A <b>heuristic</b> is a rule of thumb that estimates how far a node is from the goal, using domain-specific hints. (HAL in <i>2001: A Space Odyssey</i> stood for “Heuristic ALgorithmic”.)</p>
+<p><b>Best-first search</b> uses an evaluation function f(n) and always expands the most promising node. Two special cases:</p>
+<ul>
+  <li><b>Greedy best-first</b>: f(n) = h(n), the estimated cost from n to the goal. “Go to whatever looks closest.”</li>
+  <li><b>A*</b>: f(n) = g(n) + h(n), cost so far plus estimated cost to go = estimated total cost of the best path through n. “Avoid paths that are already expensive.”</li>
+</ul>
+<div class="tablewrap"><table class="small"><tr><th>City</th><th class="num">h<sub>SLD</sub></th><th>City</th><th class="num">h<sub>SLD</sub></th><th>City</th><th class="num">h<sub>SLD</sub></th><th>City</th><th class="num">h<sub>SLD</sub></th></tr>
+<tr><td>Arad</td><td class="num">366</td><td>Fagaras</td><td class="num">178</td><td>Mehadia</td><td class="num">241</td><td>Sibiu</td><td class="num">253</td></tr>
+<tr><td>Bucharest</td><td class="num">0</td><td>Giurgiu</td><td class="num">77</td><td>Neamt</td><td class="num">234</td><td>Timisoara</td><td class="num">329</td></tr>
+<tr><td>Craiova</td><td class="num">160</td><td>Hirsova</td><td class="num">151</td><td>Oradea</td><td class="num">380</td><td>Urziceni</td><td class="num">80</td></tr>
+<tr><td>Dobreta</td><td class="num">242</td><td>Iasi</td><td class="num">226</td><td>Pitesti</td><td class="num">98</td><td>Vaslui</td><td class="num">199</td></tr>
+<tr><td>Eforie</td><td class="num">161</td><td>Lugoj</td><td class="num">244</td><td>Rimnicu Vilcea</td><td class="num">193</td><td>Zerind</td><td class="num">374</td></tr>
+</table></div>
+<p class="small muted">Straight-line distances to Bucharest, from the lecture slides.</p>
+
+<figure class="widget" id="w-rom">
+  <figcaption class="w-title">Greedy vs A* (vs UCS, BFS) on the Romania map</figcaption>
+  <div class="controls">
+    <label>Start <select id="r-start"></select></label>
+    <label>Algorithm <select id="r-alg"><option value="astar">A*: f = g + h</option><option value="greedy">Greedy: f = h</option><option value="ucs">Uniform-cost: f = g</option><option value="bfs">Breadth-first (fewest roads)</option></select></label>
+    <label>Heuristic weight w (A* uses g + w·h) <input type="range" id="r-w" min="0" max="3" step="0.1" value="1"> <span id="r-wv"></span></label>
+  </div>
+  <div class="controls">
+    <button class="btn" type="button" id="r-step">Expand next ▶</button>
+    <button class="btn ghost" type="button" id="r-run">Run to end</button>
+    <button class="btn ghost" type="button" id="r-reset">Reset</button>
+  </div>
+  <svg class="viz" id="r-svg" viewBox="0 0 640 420" role="img" aria-label="Map of Romania with road distances; cities change colour as the search explores them"></svg>
+  <div class="legend"><span style="--sw:var(--accent)">being expanded</span><span style="--sw:var(--wonder-bd)">expanded</span><span style="--sw:var(--warn-bd)">on the frontier</span><span style="--sw:var(--good)">final path</span></div>
+  <div class="tablewrap"><table id="r-fr" class="small"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> (1) From Arad, greedy grabs Fagaras (h = 178 looks close) and returns Arad→Sibiu→Fagaras→Bucharest = <b>450 km</b>. A* notices Fagaras's route is expensive and returns Arad→Sibiu→Rimnicu Vilcea→Pitesti→Bucharest = <b>418 km</b>, the optimum, exactly as on the slides. (2) Set w = 0 and A* becomes uniform-cost search: still optimal, but it expands more cities. (3) Push w above 1 (h now <i>overestimates</i>, so it's no longer admissible) and A* can return a worse path. (4) The goal test happens when a node is <i>taken off</i> the frontier, not when it is first generated. That's why A* sees Bucharest at 450 but keeps going and finds 418.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-rom"), svg = AAI.$("#r-svg");
+  var LOC = { Arad: [76, 497], Bucharest: [400, 327], Craiova: [246, 285], Dobreta: [160, 296], Eforie: [558, 294], Fagaras: [285, 460], Giurgiu: [368, 257], Hirsova: [548, 355], Iasi: [488, 535], Lugoj: [162, 379], Mehadia: [160, 343], Neamt: [407, 561], Oradea: [117, 580], Pitesti: [311, 372], "Rimnicu Vilcea": [227, 412], Sibiu: [187, 463], Timisoara: [83, 414], Urziceni: [471, 363], Vaslui: [535, 473], Zerind: [92, 539] };
+  var H = { Arad: 366, Bucharest: 0, Craiova: 160, Dobreta: 242, Eforie: 161, Fagaras: 178, Giurgiu: 77, Hirsova: 151, Iasi: 226, Lugoj: 244, Mehadia: 241, Neamt: 234, Oradea: 380, Pitesti: 98, "Rimnicu Vilcea": 193, Sibiu: 253, Timisoara: 329, Urziceni: 80, Vaslui: 199, Zerind: 374 };
+  var E = [["Oradea", "Zerind", 71], ["Oradea", "Sibiu", 151], ["Arad", "Zerind", 75], ["Arad", "Sibiu", 140], ["Arad", "Timisoara", 118], ["Lugoj", "Timisoara", 111], ["Lugoj", "Mehadia", 70], ["Dobreta", "Mehadia", 75], ["Craiova", "Dobreta", 120], ["Craiova", "Rimnicu Vilcea", 146], ["Craiova", "Pitesti", 138], ["Rimnicu Vilcea", "Sibiu", 80], ["Fagaras", "Sibiu", 99], ["Bucharest", "Fagaras", 211], ["Bucharest", "Pitesti", 101], ["Bucharest", "Giurgiu", 90], ["Bucharest", "Urziceni", 85], ["Hirsova", "Urziceni", 98], ["Eforie", "Hirsova", 86], ["Urziceni", "Vaslui", 142], ["Iasi", "Vaslui", 92], ["Iasi", "Neamt", 87], ["Pitesti", "Rimnicu Vilcea", 97]];
+  var N = {}; E.forEach(function (e) { (N[e[0]] = N[e[0]] || []).push([e[1], e[2]]); (N[e[1]] = N[e[1]] || []).push([e[0], e[2]]); });
+  var X = AAI.scale(60, 575, 40, 600), Y = AAI.scale(250, 590, 390, 20);
+  var st = AAI.$("#r-start"); Object.keys(LOC).sort().forEach(function (c) { if (c !== "Bucharest") st.appendChild(AAI.el("option", { value: c, text: c })); }); st.value = "Arad";
+  var S;
+  function f(n) { var alg = AAI.$("#r-alg").value, w = +AAI.$("#r-w").value; return alg === "astar" ? n.g + w * H[n.c] : alg === "greedy" ? H[n.c] : alg === "ucs" ? n.g : n.path.length; }
+  function reset() {
+    AAI.$("#r-wv").textContent = (+AAI.$("#r-w").value).toFixed(1);
+    AAI.$("#r-w").disabled = AAI.$("#r-alg").value !== "astar";
+    S = { fr: [{ c: st.value, g: 0, path: [st.value], id: 0 }], seq: 1, expanded: [], cur: null, done: null };
+    draw();
+  }
+  function step() {
+    if (S.done || !S.fr.length) return;
+    S.fr.sort(function (a, b) { return f(a) - f(b) || a.id - b.id; });
+    var n = S.fr.shift(); S.cur = n;
+    if (n.c === "Bucharest") { S.done = n; draw(); return; }
+    S.expanded.push(n.c);
+    N[n.c].forEach(function (p) { if (n.path.indexOf(p[0]) < 0) S.fr.push({ c: p[0], g: n.g + p[1], path: n.path.concat([p[0]]), id: S.seq++ }); });
+    draw();
+  }
+  function draw() {
+    AAI.clear(svg);
+    var pathSet = {}; if (S.done) for (var i = 1; i < S.done.path.length; i++) pathSet[S.done.path[i - 1] + "|" + S.done.path[i]] = pathSet[S.done.path[i] + "|" + S.done.path[i - 1]] = 1;
+    E.forEach(function (e) {
+      var a = LOC[e[0]], b = LOC[e[1]];
+      AAI.svg("line", { x1: X(a[0]), y1: Y(a[1]), x2: X(b[0]), y2: Y(b[1]), class: "edge" + (pathSet[e[0] + "|" + e[1]] ? " hot" : "") }, svg);
+      AAI.svg("text", { x: (X(a[0]) + X(b[0])) / 2 + 3, y: (Y(a[1]) + Y(b[1])) / 2 - 3, text: e[2], style: "font-size:10px" }, svg);
+    });
+    var onFr = {}; S.fr.forEach(function (n) { onFr[n.c] = 1; });
+    Object.keys(LOC).forEach(function (c) {
+      var cls = "node";
+      if (S.expanded.indexOf(c) >= 0) cls += " visited";
+      if (onFr[c]) cls += " frontier";
+      if (S.done && S.done.path.indexOf(c) >= 0) cls = "node path";
+      if (S.cur && S.cur.c === c && !S.done) cls = "node current";
+      if (c === "Bucharest") cls += " goal";
+      var g = AAI.svg("circle", { cx: X(LOC[c][0]), cy: Y(LOC[c][1]), r: 8, class: cls }, svg);
+      AAI.svg("title", { text: c + " · h=" + H[c] }, g);
+      AAI.svg("text", { x: X(LOC[c][0]) + 10, y: Y(LOC[c][1]) - 8, class: "ink", text: c, style: "font-size:11px" }, svg);
+    });
+    var t = AAI.clear(AAI.$("#r-fr")), alg = AAI.$("#r-alg").value;
+    var sorted = S.fr.slice().sort(function (a, b) { return f(a) - f(b) || a.id - b.id; }).slice(0, 8);
+    t.appendChild(AAI.el("tr", {}, ["Frontier (next first)", "route", "g (km so far)", "h", "f (priority)"].map(function (h) { return AAI.el("th", { text: h }); })));
+    sorted.forEach(function (n) { t.appendChild(AAI.el("tr", {}, [n.c, n.path.join(" → "), n.g, H[n.c], alg === "bfs" ? n.path.length - 1 + " roads" : AAI.fmt(f(n), alg === "astar" && +AAI.$("#r-w").value % 1 ? 1 : 0)].map(function (v) { return AAI.el("td", { text: v }); }))); });
+    if (S.fr.length > 8) t.appendChild(AAI.el("tr", {}, [AAI.el("td", { colspan: 5, text: "… and " + (S.fr.length - 8) + " more" })]));
+    var msg;
+    if (S.done) msg = "<span class='ok'>Reached Bucharest</span>: " + S.done.path.join(" → ") + " = <b>" + S.done.g + " km</b> after expanding " + S.expanded.length + " cities. (Optimal from " + st.value + ": " + opt(st.value) + " km.)";
+    else if (S.cur) msg = "Expanded <b>" + S.cur.c + "</b> (g=" + S.cur.g + ", h=" + H[S.cur.c] + "). Its neighbours were added to the frontier.";
+    else msg = "Frontier holds just " + st.value + ". Press <b>Expand next</b>.";
+    AAI.live(W, msg);
+    AAI.$("#r-step").disabled = !!S.done;
+  }
+  function opt(s) { var d = {}, q = [[0, s]]; d[s] = 0; while (q.length) { q.sort(function (a, b) { return a[0] - b[0]; }); var x = q.shift(); if (x[0] > d[x[1]]) continue; N[x[1]].forEach(function (p) { var nd = x[0] + p[1]; if (d[p[0]] === undefined || nd < d[p[0]]) { d[p[0]] = nd; q.push([nd, p[0]]); } }); } return d.Bucharest; }
+  AAI.$("#r-step").addEventListener("click", step);
+  AAI.$("#r-run").addEventListener("click", function () { for (var i = 0; i < 500 && !S.done; i++) step(); });
+  AAI.$("#r-reset").addEventListener("click", reset);
+  ["#r-start", "#r-alg", "#r-w"].forEach(function (id) { AAI.$(id).addEventListener("change", reset); AAI.$(id).addEventListener("input", reset); });
+  document.addEventListener("aai-theme", draw);
+  reset();
+});
+</script>
+<div class="callout wonder"><b>The slides say Pitesti is 417 = 317 + 100, but the table says h(Pitesti) = 98?</b>
+<p>Good catch. With the table value it is 317 + 98 = <b>415</b>. The slide uses 100, an inconsistency carried over from the textbook's figures. It doesn't change the order of expansion or the final answer (418 km via Rimnicu Vilcea and Pitesti).</p></div>
+
+<h3>Properties</h3>
+<div class="tablewrap"><table>
+<tr><th></th><th>Greedy best-first</th><th>A*</th></tr>
+<tr><td>Complete?</td><td>No. Can loop (Iasi → Neamt → Iasi → …); complete in finite spaces with repeated-state checking</td><td>Yes, unless there are infinitely many nodes with f ≤ f(G)</td></tr>
+<tr><td>Time</td><td>O(b<sup>m</sup>), but a good heuristic helps dramatically</td><td>Exponential in (relative error of h × solution length)</td></tr>
+<tr><td>Space</td><td>O(b<sup>m</sup>): keeps all nodes</td><td>Keeps all nodes in memory (its main weakness)</td></tr>
+<tr><td>Optimal?</td><td>No</td><td>Yes, with an admissible heuristic</td></tr>
+</table></div>
+
+<h2 id="admissible">6. Admissible heuristics and why A* is optimal</h2>
+<p>A heuristic is <b>admissible</b> if it <b>never overestimates</b> the true cost to reach the goal: h(n) ≤ h*(n), with h(n) ≥ 0 and so h(goal) = 0. Straight-line distance is admissible because no road can be shorter than a straight line.</p>
+<p><b>Why that makes A* optimal.</b> A* expands nodes in order of increasing f, adding “contours” of equal f like rings on a map (breadth-first adds layers by depth instead). Because h never overestimates, f(n) along the optimal path never exceeds C*, the optimal cost. So A* expands:</p>
+<ul><li>all nodes with f(n) &lt; C*,</li><li>some nodes with f(n) = C*,</li><li>no nodes with f(n) &gt; C*: a cheaper path is already known.</li></ul>
+<p>It can't pop a worse goal before the optimal one, because the optimal path's nodes all have smaller f. A* is also <b>optimally efficient</b>: no other optimal algorithm using the same heuristic is guaranteed to expand fewer nodes (up to tie-breaks).</p>
+<div class="mcq" data-answer="0"><p class="q">Which heuristic is admissible for road distance to Bucharest?</p>
+<ol><li>Straight-line distance × 0.5</li><li>Straight-line distance × 1.5</li><li>Road distance + 10 km</li><li>Number of roads still to drive × 500 km</li></ol>
+<p class="mcq-explain">Halving a lower bound still gives a lower bound, so it never overestimates and is admissible (just less informative, so A* expands more). Options 2–4 can all overestimate. Try w = 1.5 in the map widget to see what goes wrong.</p></div>
+<div class="callout recap"><b>Recap</b><p>Greedy: f = h; fast-ish, not optimal, not complete. A*: f = g + h; complete and optimal if h is admissible (never overestimates), and optimally efficient. Its weakness is memory.</p></div>
+
+<h2 id="summary">7. One-page summary</h2>
+<ul>
+  <li>Problem formulation abstracts away real-world detail to get a state space small enough to search.</li>
+  <li>Uninformed: BFS (FIFO), DFS (LIFO), DLS (cut-off), IDS (repeat DLS). IDS uses linear space and not much more time.</li>
+  <li>Graph search (closed set) can be exponentially more efficient than tree search.</li>
+  <li>Informed: greedy expands lowest h; A* expands lowest g + h and is optimal with an admissible h. A* is widely used.</li>
+</ul>
+</main>
+</body>
+</html>

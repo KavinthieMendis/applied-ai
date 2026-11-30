@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 3 · Search tutorial — Q&amp;A</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="3" data-kind="tutorial">
+<main class="content">
+<p class="tag">Week 3 · Tutorial: Search</p>
+<h1>Search tutorial: questions &amp; answers</h1>
+<p class="lede">Review definitions, trace A* by hand on the Romania map, and compare BFS, DFS and A* in the notebook.</p>
+<p class="small muted">Sheet: <code>weeks/week-03-adversarial-games/tutorial/Tutorial-03-Search.pdf</code> (its heading says “Week 4 – Search”; the file is labelled week 3). Notebook: <code>Tut3-Search.ipynb</code>. Lecture help: <a href="../week-02/explained.html">Week 2 explained</a>; use the Romania widget there to check your traces.</p>
+<h2 id="questions">Questions</h2>
+<span class="qa-intro-end"></span>
+
+<article class="qa" id="q1">
+  <h3>Q1. Definitions</h3>
+  <p>In your own words define: <b>state, state space, search tree, search node, goal, action, transition model, branching factor</b>.</p>
+  <div class="qa-a">
+    <ul>
+      <li><b>State</b>: a description of one configuration of the world, e.g. “in Sibiu”.</li>
+      <li><b>State space</b>: the set of all states reachable from the initial state by some sequence of actions (often drawn as a graph).</li>
+      <li><b>Search tree</b>: the tree built while searching. The root is the initial state, and each branch is an action. The same state can appear many times on different paths.</li>
+      <li><b>Search node</b>: a data structure in the tree that holds a state <i>plus</i> parent, action, depth and path cost g(n).</li>
+      <li><b>Goal</b>: a state (or test) that defines success, e.g. “in Bucharest”.</li>
+      <li><b>Action</b>: something the agent can do in a state, e.g. “drive to Zerind”.</li>
+      <li><b>Transition model</b>: RESULT(s, a), the state you end up in after doing action a in state s (the successor function).</li>
+      <li><b>Branching factor b</b>: the (maximum) number of successors of a node, i.e. how fast the tree widens.</li>
+    </ul>
+  </div>
+</article>
+
+<article class="qa" id="q2a">
+  <h3>Q2a. A* from Oradea to Bucharest</h3>
+  <p>Using straight-line distance as h, show which path A* chooses and your working (f = g + h at each expansion).</p>
+  <div class="qa-hint">Oradea's neighbours are Zerind (71) and Sibiu (151). Compare f values and always expand the smallest. Only stop when Bucharest is <i>removed</i> from the frontier.</div>
+  <div class="qa-a">
+    <div class="tablewrap"><table>
+      <tr><th>Expand</th><th>f = g + h</th><th>Adds to frontier</th></tr>
+      <tr><td>Oradea</td><td>0 + 380 = 380</td><td>Zerind 71+374 = 445, Sibiu 151+253 = 404</td></tr>
+      <tr><td>Sibiu</td><td>151 + 253 = 404</td><td>Arad 291+366 = 657, Fagaras 250+178 = 428, Rimnicu Vilcea 231+193 = 424</td></tr>
+      <tr><td>Rimnicu Vilcea</td><td>231 + 193 = 424</td><td>Craiova 377+160 = 537, Pitesti 328+98 = 426</td></tr>
+      <tr><td>Pitesti</td><td>328 + 98 = 426</td><td>Bucharest 429+0 = 429, Craiova 466+160 = 626</td></tr>
+      <tr><td>Fagaras</td><td>250 + 178 = 428</td><td>Bucharest 461+0 = 461</td></tr>
+      <tr><td><b>Bucharest</b></td><td><b>429 + 0 = 429</b></td><td>goal: stop</td></tr>
+    </table></div>
+    <p><b>Path: Oradea → Sibiu → Rimnicu Vilcea → Pitesti → Bucharest, cost 429.</b> Note that Fagaras (428) is expanded before Bucharest (429) and finds a worse route (461), which A* rightly ignores.</p>
+  </div>
+</article>
+
+<article class="qa" id="q2b">
+  <h3>Q2b. A* from Sibiu</h3>
+  <div class="qa-a">
+    <div class="tablewrap"><table>
+      <tr><th>Expand</th><th>f</th><th>Frontier afterwards (f)</th></tr>
+      <tr><td>Sibiu</td><td>0+253 = 253</td><td>RV 80+193 = 273, Fagaras 99+178 = 277, Arad 140+366 = 506, Oradea 151+380 = 531</td></tr>
+      <tr><td>Rimnicu Vilcea</td><td>273</td><td>Pitesti 177+98 = 275, Fagaras 277, Craiova 226+160 = 386, …</td></tr>
+      <tr><td>Pitesti</td><td>275</td><td>Fagaras 277, Bucharest 278+0 = 278, …</td></tr>
+      <tr><td>Fagaras</td><td>277</td><td>Bucharest 278 (via Pitesti), Bucharest 310 (via Fagaras), …</td></tr>
+      <tr><td><b>Bucharest</b></td><td><b>278</b></td><td>goal</td></tr>
+    </table></div>
+    <p><b>Path: Sibiu → Rimnicu Vilcea → Pitesti → Bucharest, cost 278</b> (via Fagaras would be 99 + 211 = 310).</p>
+  </div>
+</article>
+
+<article class="qa" id="q2c">
+  <h3>Q2c. A* from Timisoara</h3>
+  <div class="qa-hint">Timisoara is far west. Lugoj looks cheap at first (f = 355); keep going until every frontier f is at least the cost of a path reaching Bucharest.</div>
+  <div class="qa-a">
+    <p>Expansion order with f: Timisoara 329 → Lugoj 111+244 = 355 → Mehadia 181+241 = 422 → Arad 118+366 = 484 → Dobreta 256+242 = 498 → Sibiu 258+253 = 511 → Rimnicu Vilcea 338+193 = 531 → Pitesti 435+98 = 533 → Fagaras 357+178 = 535 → Craiova 376+160 = 536 → <b>Bucharest 536</b>.</p>
+    <p><b>Path: Timisoara → Arad → Sibiu → Rimnicu Vilcea → Pitesti → Bucharest, cost 536.</b></p>
+    <p>Notice the southern route (Lugoj, Mehadia, Dobreta, Craiova) looked promising early but gets more expensive: via Craiova→Pitesti it would be 376 + 138 + 101 = 615. Craiova and Bucharest tie at f = 536; whichever tie-break you use, the answer is the same.</p>
+  </div>
+</article>
+
+<article class="qa" id="q2d">
+  <h3>Q2d. Starting from Arad, currently in Sibiu</h3>
+  <p>You started in Arad and have driven to Sibiu (g = 140). Which path does A* choose from here?</p>
+  <div class="qa-a">
+    <p>Same as the lecture trace, with g starting at 140: Sibiu 140+253 = 393 → Rimnicu Vilcea 220+193 = 413 → Pitesti 317+98 = 415 (the slide writes 417 using h = 100) → Fagaras 239+178 = 417 → <b>Bucharest 418</b>.</p>
+    <p><b>Path: Arad → Sibiu → Rimnicu Vilcea → Pitesti → Bucharest, total 418</b> (418 − 140 = 278 from Sibiu, matching Q2b). The Fagaras route would give 450, which A* doesn't accept because a node with f = 417 &lt; 450 is still waiting.</p>
+  </div>
+</article>
+
+<article class="qa" id="q3a">
+  <h3>Q3a. Notebook: BFS vs DFS on r0–r4</h3>
+  <p>The notebook defines r0 = A→A, r1 = A→B, r2 = N→L, r3 = E→T, r4 = O→M (letters are city initials). Draw the BFS and DFS search trees on paper, then check with the code. What paths and costs do you get?</p>
+  <div class="qa-a">
+    <p>Output from running the notebook's own functions (verified):</p>
+    <div class="tablewrap"><table class="small">
+      <tr><th>Route</th><th>BFS path (cost)</th><th>DFS path (cost)</th><th>A* path (cost)</th></tr>
+      <tr><td>r0 A→A</td><td>A (0)</td><td>A (0)</td><td>A (0)</td></tr>
+      <tr><td>r1 A→B</td><td>A S F B (450)</td><td>A Z O S R C P B (762)</td><td><b>A S R P B (418)</b></td></tr>
+      <tr><td>r2 N→L</td><td>N I V U B F S A T L (1085)</td><td>N I V U B F S O Z A T L (1242)</td><td><b>N I V U B P C D M L (910)</b></td></tr>
+      <tr><td>r3 E→T</td><td>E H U B F S A T (837)</td><td>E H U B F S O Z A T (994)</td><td><b>E H U B P R S A T (805)</b></td></tr>
+      <tr><td>r4 O→M</td><td>O Z A T L M (445)</td><td>O Z A S R C D M (707)</td><td><b>O Z A T L M (445)</b></td></tr>
+    </table></div>
+    <p>BFS finds the path with the <b>fewest roads</b> (the notebook's comment: “fewer steps, higher path cost”); DFS finds <i>a</i> path, often long and expensive; A* finds the <b>cheapest</b>. For r4 BFS happens to be optimal too, because the fewest-roads route is also the shortest.</p>
+    <p class="small muted">The notebook's A* uses Euclidean distance computed from city coordinates (its <code>RouteProblem.h</code>), not the lecture's table, but both are admissible so the optimal answers agree.</p>
+  </div>
+</article>
+
+<article class="qa" id="q3b">
+  <h3>Q3b. Strengths and weaknesses of each algorithm</h3>
+  <div class="qa-a">
+    <div class="tablewrap"><table>
+      <tr><th></th><th>Strengths</th><th>Weaknesses</th></tr>
+      <tr><td>BFS</td><td>Complete; optimal when every step costs the same; finds the fewest-step path</td><td>Memory O(b<sup>d+1</sup>); ignores step costs, so not cost-optimal on maps</td></tr>
+      <tr><td>DFS</td><td>Linear memory O(bm); can be fast when solutions are plentiful</td><td>Not optimal; incomplete with infinite depth or loops (needs cycle checks, as in the notebook's <code>is_cycle</code>); can wander far</td></tr>
+      <tr><td>A*</td><td>Complete and optimal with an admissible h; expands far fewer nodes than uninformed search with a good h</td><td>Keeps all nodes in memory; only as good as its heuristic</td></tr>
+    </table></div>
+  </div>
+</article>
+
+<article class="qa" id="q3c">
+  <h3>Q3c. Draw the A* tree for r1 (Arad → Bucharest)</h3>
+  <div class="qa-a">
+<pre><code>Arad 366=0+366
+├─ Sibiu 393=140+253               ← expand 2nd
+│  ├─ Arad 646=280+366
+│  ├─ Fagaras 417=239+178          ← expand 5th
+│  │  ├─ Sibiu 591=338+253
+│  │  └─ Bucharest 450=450+0       (on frontier, never chosen)
+│  ├─ Oradea 671=291+380
+│  └─ Rimnicu Vilcea 413=220+193   ← expand 3rd
+│     ├─ Craiova 526=366+160
+│     ├─ Pitesti 415=317+98        ← expand 4th
+│     │  ├─ Bucharest 418=418+0    ← expand 6th: GOAL
+│     │  ├─ Craiova 615=455+160
+│     │  └─ Rimnicu Vilcea 607=414+193
+│     └─ Sibiu 553=300+253
+├─ Timisoara 447=118+329
+└─ Zerind 449=75+374</code></pre>
+    <p>Result: A → S → R → P → B, cost 418. Compare BFS/greedy (A S F B, 450) and DFS (762).</p>
+  </div>
+</article>
+</main>
+</body>
+</html>

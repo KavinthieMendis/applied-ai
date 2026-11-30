@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 8 · Neural Networks — explained simply</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="8" data-kind="explained">
+<main class="content">
+<p class="tag">Week 8 · Neural Networks · Dr Ester Bonmati</p>
+<h1>Neural networks, explained simply</h1>
+<p class="lede">How a computer learns to make decisions when nobody writes the rules: the perceptron, how it learns from mistakes, why one neuron isn't enough, hidden layers, training with gradients and backpropagation, and how to tell whether a network really works.</p>
+<p class="small muted">Source: <code>weeks/week-08-neural-networks/lecture/Lecture-08-Neural-Networks.pdf</code>. Learning outcomes: compute a perceptron's output; explain how it learns; explain why one neuron isn't enough; understand loss, gradients and backprop; diagnose overfitting and bad learning rates; evaluate with validation, hyperparameters, accuracy and class imbalance.</p>
+
+<div class="callout analogy"><b>The analogy for this page: a spam-sorting intern</b>
+<p>A new intern sorts email into spam / not spam. At first they guess, giving random importance to clues like exclamation marks, links and the word “FREE”. Every time they're wrong, their supervisor says so, and they adjust how much each clue matters. A <b>perceptron</b> is that intern; a <b>neural network</b> is an office of interns passing notes to each other.</p></div>
+
+<h2 id="features">1. From emails to numbers</h2>
+<p>A network only understands numbers, so each email becomes a list of <b>features</b>:</p>
+<div class="tablewrap"><table>
+<tr><th>Email</th><th>Exclamation marks x₁</th><th>Links x₂</th><th>“free” count x₃</th><th>Label</th></tr>
+<tr><td>A: “You have WON!!! … FREE holiday … FREE flights, FREE hotel. Click here”</td><td class="num">3</td><td class="num">1</td><td class="num">3</td><td>Spam</td></tr>
+<tr><td>B: “Assignment 2 feedback … moodle link … See you Thursday”</td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td>Not spam</td></tr>
+</table></div>
+<p>Writing rules by hand (“if exclamation marks &gt; 2: spam”) needs a new rule for every trick. Instead we feed <b>labelled examples</b> to a model with <b>adjustable numbers</b>; training finds the numbers.</p>
+
+<h2 id="perceptron">2. The perceptron (one artificial neuron)</h2>
+<p>Loosely inspired by the brain's ~86 billion neurons. A perceptron:</p>
+<ol><li>multiplies each input by a <b>weight</b> (how much that input matters),</li><li>adds them up with a <b>bias</b> (shifts the threshold): <b>z = x₁w₁ + x₂w₂ + … + xₙwₙ + b</b>,</li><li>passes z through an <b>activation function</b> that turns it into a decision. Here a step: <b>y = 1 if z &gt; 0, else 0</b>.</li></ol>
+<p>Computing inputs → neuron → output is called <b>forward propagation</b>.</p>
+<figure class="widget" id="w-pc">
+  <figcaption class="w-title">Be the perceptron: is it spam?</figcaption>
+  <div class="controls"><label>Email <select id="pc-e"><option value="3,1,3,1">A: 3 “!”, 1 link, 3 “free” (spam)</option><option value="0,1,0,0">B: 0 “!”, 1 link, 0 “free” (not spam)</option><option value="1,2,0,1">D: 1 “!”, 2 links, 0 “free” (spam)</option></select></label>
+  <button class="pill" type="button" id="pc-rand">Lecture start: w = (−0.1, 0.2, 0.8), b = 0.6</button><button class="pill" type="button" id="pc-upd">Lecture update: w₃ = 1.5, b = −0.5</button></div>
+  <div class="controls">
+    <label>w₁ (“!”) <input type="range" id="pc-w1" min="-2" max="2" step="0.05" value="-0.1"> <span id="pc-w1v"></span></label>
+    <label>w₂ (links) <input type="range" id="pc-w2" min="-2" max="2" step="0.05" value="0.2"> <span id="pc-w2v"></span></label>
+    <label>w₃ (“free”) <input type="range" id="pc-w3" min="-2" max="2" step="0.05" value="0.8"> <span id="pc-w3v"></span></label>
+    <label>bias b <input type="range" id="pc-b" min="-2" max="2" step="0.05" value="0.6"> <span id="pc-bv"></span></label>
+  </div>
+  <div class="row"><div class="tablewrap" style="flex:1;min-width:260px"><table id="pc-t" class="small"></table></div>
+  <svg class="viz" id="pc-svg" viewBox="0 0 300 170" style="flex:1;min-width:240px" role="img" aria-label="Step activation function with the current z marked"></svg></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> with the lecture's random starting weights, email A gives z = −0.3 + 0.2 + 2.4 + 0.6 = 2.9 → spam ✓, but email B gives z = 0.8 → spam ✗. Press “lecture update” (w₃ 0.8 → 1.5, b → −0.5): A becomes z = 3.9 (spam) and B z = −0.3 (not spam). Both are right now. <b>Training is just finding weights like these automatically.</b></p>
+</figure>
+<div class="callout recap"><b>Recap</b><p>Perceptron: z = Σ xᵢwᵢ + b, then y = f(z). Weights say how much each input matters; the bias shifts the threshold; the activation turns z into a decision.</p></div>
+
+<h2 id="learning">3. How a perceptron learns: the perceptron rule</h2>
+<p><b>Learning</b> = changing the weights and bias so the prediction y matches the label t. When they differ, nudge each weight by the <b>learning rate</b> η times the error times its input:</p>
+<p style="text-align:center"><b>w ← w + η (t − y) x &nbsp;&nbsp;&nbsp; b ← b + η (t − y)</b></p>
+<ul><li>Predicted spam (y = 1) but it isn't (t = 0): t − y = −1, so subtract the input and z goes down.</li><li>Predicted not-spam but it is spam: t − y = +1, so add the input.</li><li>Correct: t − y = 0, nothing changes.</li></ul>
+<figure class="widget" id="w-rule">
+  <figcaption class="w-title">Apply the rule, one email at a time (η = 0.25)</figcaption>
+  <div class="controls"><button class="btn" type="button" data-ex="0">Present A (spam)</button><button class="btn" type="button" data-ex="1">Present B (not spam)</button><button class="btn" type="button" data-ex="2">Present D (spam)</button><button class="btn ghost" type="button" id="ru-ep">Run epochs until all correct</button><button class="btn ghost" type="button" id="ru-r">Reset to lecture start</button></div>
+  <div class="tablewrap"><table id="ru-t" class="small"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> press <b>B, B</b> to reproduce the lecture's table: w₂ 0.2 → −0.05 → −0.30 and b 0.6 → 0.35 → 0.10, until B's z = −0.20 (not spam ✓). A is still right (z = 1.9). Now press <b>D</b>: its z has dropped from 0.9 to −0.6, so D is now <i>missed</i>. <b>One fix can break another</b>, which is why training loops over the whole dataset (an <b>epoch</b>) again and again until nothing is wrong.</p>
+</figure>
+<figure class="widget" id="w-line">
+  <figcaption class="w-title">One neuron draws one straight line</figcaption>
+  <div class="controls"><label>w₁ <input type="range" id="ln-w1" min="-2" max="2" step="0.05" value="0.75"> <span id="ln-w1v"></span></label>
+  <label>w₂ <input type="range" id="ln-w2" min="-2" max="2" step="0.05" value="-0.5"> <span id="ln-w2v"></span></label>
+  <label>b <input type="range" id="ln-b" min="-6" max="6" step="0.1" value="1"> <span id="ln-bv"></span></label>
+  <button class="btn" type="button" id="ln-learn">Run 1 epoch of the perceptron rule</button><button class="btn ghost" type="button" id="ln-reset">Reset</button></div>
+  <svg class="viz" id="ln-svg" viewBox="0 0 420 320" style="max-width:460px" role="img" aria-label="12 emails as points in two feature dimensions with the perceptron's decision line"></svg>
+  <div class="legend"><span style="--sw:var(--s2)">spam (1)</span><span style="--sw:var(--s1)">not spam (0)</span></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the boundary is where z = 0, i.e. w₁x₁ + w₂x₂ + b = 0, a straight line. The lecture's random start (0.75, −0.5, 1) gets only some of the 12 points right. Each epoch nudges the line towards separating the classes, and because these points <i>can</i> be separated by a line, the rule is guaranteed to get there eventually. Hollow points are misclassified. The 12 points are made up for illustration.</p>
+</figure>
+
+<h2 id="xor">4. Why one neuron isn't enough: XOR</h2>
+<p>A single perceptron can only solve <b>linearly separable</b> problems: one line (2 features), a plane (3) or a hyperplane (more). It fails on <b>XOR</b>, circles, spirals, or anything needing a curved or disjoint boundary.</p>
+<figure class="widget" id="w-xor">
+  <figcaption class="w-title">Build XOR from OR and AND</figcaption>
+  <div class="controls"><label><input type="checkbox" id="xo-1"> x₁ = 1</label><label><input type="checkbox" id="xo-2"> x₂ = 1</label></div>
+  <div class="row"><svg class="viz" id="xo-net" viewBox="0 0 380 220" style="flex:1.3;min-width:280px" role="img" aria-label="Two-layer network computing XOR"></svg>
+  <svg class="viz" id="xo-plot" viewBox="0 0 220 220" style="flex:1;min-width:180px" role="img" aria-label="XOR points with the OR and AND lines"></svg></div>
+  <div class="tablewrap"><table class="small"><tr><th>x₁, x₂</th><th>OR</th><th>AND</th><th>z = OR − AND − 0.5</th><th>ŷ = XOR</th></tr>
+  <tr><td>0, 0</td><td>0</td><td>0</td><td>−0.5</td><td>0</td></tr><tr><td>0, 1</td><td>1</td><td>0</td><td>+0.5</td><td>1</td></tr><tr><td>1, 0</td><td>1</td><td>0</td><td>+0.5</td><td>1</td></tr><tr><td>1, 1</td><td>1</td><td>1</td><td>−0.5</td><td>0</td></tr></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> no single line separates the filled points (output 1) from the open ones in the right panel. But <b>two</b> lines can: the OR neuron (weights 1, 1, bias −0.5) and the AND neuron (weights 1, 1, bias −1.5). The output neuron then computes “OR but not AND” (weights +1, −1, bias −0.5). Adding a <b>hidden layer</b> is what lets a network draw more than one line.</p>
+</figure>
+<p>Go further: more inputs, more units per layer, more hidden layers, more outputs. Each unit computes z = w₀ + Σ xᵢwᵢ and ŷ = f(z). A <b>dense</b> (fully connected) layer connects every unit to every unit in the previous layer. Deep networks such as GPT-3 have 96 transformer layers and 175 billion parameters.</p>
+<div class="callout recap"><b>Recap</b><p>One neuron = one line, so it can't do XOR. Hidden layers combine several lines (and, with non-linear activations, curves) to model complex patterns.</p></div>
+
+<h2 id="design">5. Designing a network: inputs, outputs, layers, activations</h2>
+<ul>
+  <li><b>Inputs</b> depend on the data: Iris has 4 features → 4 inputs. A 15 × 12 image has 180 pixels → 180 input units (flattened).</li>
+  <li><b>Outputs</b> depend on the task: “dog / no dog” → 1 output (0 or 1); 10 classes → 10 outputs.</li>
+  <li><b>Hidden layers and units</b>: no strict rule. Harder problems need more (Iris is easy; 1000-class image recognition is hard).</li>
+  <li><b>Activations</b>: layers need <b>non-linear</b> activation functions to learn complex mappings. Without them, stacked layers collapse into one linear layer.</li>
+</ul>
+<figure class="widget" id="w-param">
+  <figcaption class="w-title">How many inputs and parameters?</figcaption>
+  <div class="controls"><label>Image width <input type="number" id="pa-w" value="28" min="1"></label><label>height <input type="number" id="pa-h" value="28" min="1"></label><label>channels <input type="number" id="pa-c" value="1" min="1"></label></div>
+  <div class="controls"><label>Hidden dense units <input type="number" id="pa-u" value="128" min="1"></label><label>Output classes <input type="number" id="pa-o" value="10" min="1"></label></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> each dense unit has one weight per input <i>plus one bias</i>, so parameters = inputs × units + units. The defaults are the week-8 tutorial's Fashion-MNIST model (Flatten 28×28 → Dense 128 ReLU → Dense 10): 100,480 + 1,290 = 101,770 trainable parameters. Try a 224 × 224 × 3 colour photo to see why dense layers on images explode, the motivation for CNNs next week.</p>
+</figure>
+<figure class="widget" id="w-act">
+  <figcaption class="w-title">Activation functions</figcaption>
+  <div class="controls"><label>z <input type="range" id="ac-z" min="-5" max="5" step="0.1" value="1"> <span id="ac-zv"></span></label></div>
+  <svg class="viz" id="ac-svg" viewBox="0 0 600 260" role="img" aria-label="Step, sigmoid, tanh and ReLU activation functions"></svg>
+  <div class="legend"><span style="--sw:var(--s1)">step</span><span style="--sw:var(--s2)">sigmoid</span><span style="--sw:var(--s3)">tanh</span><span style="--sw:var(--s7)">ReLU</span></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the step has zero slope almost everywhere, so gradients can't flow through it. That's why trained networks use smooth activations. Sigmoid squashes to (0, 1) and is used for binary outputs; tanh squashes to (−1, 1); <b>ReLU</b> = max(0, z) is the default for hidden layers (cheap, doesn't saturate for positive z). Week 9 compares them in more detail.</p>
+</figure>
+
+<h2 id="training">6. Training: loss, gradient descent and backpropagation</h2>
+<p>Workflow: <b>train</b> on training data, check on <b>validation</b> data and change hyperparameters, then a final <b>test</b>, then <b>inference</b> (prediction) on new data. Splits: 80/10/10 for larger datasets, 60/20/20 for small ones. <b>Know your data</b>: is it balanced (50/50 cats/dogs) or imbalanced (80/20)?</p>
+<p><b>Objective:</b> find the weights that give the lowest error (<b>loss</b>) on the training data.</p>
+<ol><li>Randomly initialise the weights.</li><li><b>Forward propagation</b>: compute predictions and the loss.</li><li><b>Backward propagation</b>: compute how much each weight affects the loss (the derivatives).</li><li>Update each weight with a small step of size <b>learning rate</b>.</li><li>Repeat for a number of <b>epochs</b> (until no improvement).</li></ol>
+<div class="tablewrap"><table class="small"><tr><th>Task</th><th>Output activation</th><th>Loss</th></tr>
+<tr><td>Binary classification</td><td>Sigmoid</td><td>Cross-entropy</td></tr><tr><td>Multiclass classification</td><td>Softmax</td><td>Cross-entropy</td></tr><tr><td>Regression</td><td>None (linear)</td><td>Mean squared error (or MAE)</td></tr></table></div>
+<p>Losses must be <b>differentiable</b> so we can compute gradients. <b>Backpropagation</b> uses the <b>chain rule</b> to send the error backwards: ∂J/∂w₂ = ∂J/∂ŷ · ∂ŷ/∂w₂, and one layer further back ∂J/∂w₁ = ∂J/∂ŷ · ∂ŷ/∂z₁ · ∂z₁/∂w₁. It's computationally expensive, but it computes every weight's gradient in one backward pass.</p>
+<figure class="widget" id="w-bp">
+  <figcaption class="w-title">Backpropagation by hand: a two-weight network</figcaption>
+  <p class="small">x → z₁ = w₁x → h = sigmoid(z₁) → ŷ = w₂h → J = (ŷ − t)²</p>
+  <div class="controls"><label>x <input type="number" id="bp-x" value="1.5" step="0.1"></label><label>target t <input type="number" id="bp-t" value="1" step="0.1"></label><label>η <input type="number" id="bp-eta" value="0.5" step="0.1"></label>
+  <button class="btn" type="button" id="bp-step">Take one gradient step</button><button class="btn ghost" type="button" id="bp-r">Reset w₁ = 0.5, w₂ = 0.5</button></div>
+  <div class="tablewrap"><table id="bp-tab" class="small"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> each gradient is a product of local slopes along the path from the weight to the loss. The “numerical check” column nudges the weight by 0.0001 and measures the change in J: it matches the chain-rule value, so backprop really is computing “how a small change in this weight affects the loss”. Each step lowers J.</p>
+</figure>
+<h3>Softmax: turning scores into probabilities</h3>
+<p>For multiclass outputs, <b>softmax(z)ᵢ = e<sup>zᵢ</sup> / Σⱼ e<sup>zⱼ</sup></b>. The outputs are positive and <b>always sum to 1</b>.</p>
+<figure class="widget" id="w-sm">
+  <figcaption class="w-title">Softmax and the cow</figcaption>
+  <div class="controls"><label>score z (cat) <input type="range" id="sm-a" min="-3" max="3" step="0.05" value="0.2"> <span id="sm-av"></span></label>
+  <label>score z (dog) <input type="range" id="sm-b" min="-3" max="3" step="0.05" value="0"> <span id="sm-bv"></span></label></div>
+  <svg class="viz" id="sm-svg" viewBox="0 0 400 110" role="img" aria-label="Softmax probabilities for cat and dog"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> a cat/dog network shown a <b>cow</b> still has to split 100% between cat and dog, e.g. cat 0.55 / dog 0.45. Softmax can't say “neither”. Only the <i>difference</i> between scores matters (move both sliders together and nothing changes). Week 10 reuses this exact softmax with one class per word.</p>
+</figure>
+<h3>The learning rate</h3>
+<figure class="widget" id="w-lrate">
+  <figcaption class="w-title">Too small, about right, too large</figcaption>
+  <div class="controls"><label>learning rate <select id="lrt-a"><option value="0.05">0.05 (small)</option><option value="0.3" selected>0.3 (good)</option><option value="0.95">0.95 (oscillates)</option><option value="1.05">1.05 (diverges)</option></select></label><button class="btn" type="button" id="lrt-s">Take 1 step</button><button class="btn ghost" type="button" id="lrt-r">Reset</button></div>
+  <svg class="viz" id="lrt-svg" viewBox="0 0 500 240" role="img" aria-label="Loss bowl with gradient descent steps"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> on the bowl J(w) = w², a small rate crawls and can “get stuck” in practice; a good rate glides to the bottom; a large one bounces from side to side (oscillates), and too large makes the loss grow every step (diverges).</p>
+</figure>
+
+<h2 id="overfit">7. How long to train? Overfitting</h2>
+<p>Plot training and validation accuracy against epochs. Early on both rise (<b>needs more training</b>); then validation peaks (<b>best</b>); after that training accuracy keeps rising while validation falls: the network has <b>memorised</b> the training data (<b>overfitting</b>). Most networks never reach 100%.</p>
+<figure class="widget" id="w-of">
+  <figcaption class="w-title">Learning curves and early stopping</figcaption>
+  <div class="controls"><label>Stop training at epoch <input type="range" id="of-e" min="1" max="60" value="60"> <span id="of-ev"></span></label><label><input type="checkbox" id="of-d"> use dropout (regularisation)</label></div>
+  <svg class="viz" id="of-svg" viewBox="0 0 560 260" role="img" aria-label="Illustrative training and validation accuracy curves"></svg>
+  <div class="legend"><span style="--sw:var(--s1)">training accuracy</span><span style="--sw:var(--s2)">validation accuracy</span></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the curves are <i>illustrative</i> (a typical shape, not a real run). <b>Early stopping</b> means stopping near the validation peak. <b>Dropout</b> (randomly setting some activations, often 50%, to 0 during training) makes memorising harder: the training curve rises more slowly and the gap closes. More epochs do <i>not</i> always help.</p>
+</figure>
+
+<h2 id="evaluate">8. How do we know it works?</h2>
+<p>“Our spam detector scores 99% accuracy on 100 emails. Can we trust it?” Not on its own:</p>
+<div class="row">
+<div style="flex:1;min-width:250px"><b>Model 1: always says “not spam”</b><table class="small"><tr><th></th><th>Flagged spam</th><th>Passed as good</th></tr><tr><th>Really spam (1)</th><td>0</td><td>1</td></tr><tr><th>Really not spam (99)</th><td>0</td><td>99</td></tr></table><p class="small">Accuracy 99/100 = <b>0.99</b>, but it catches <b>0%</b> of spam.</p></div>
+<div style="flex:1;min-width:250px"><b>Model 2</b><table class="small"><tr><th></th><th>Flagged spam</th><th>Passed as good</th></tr><tr><th>Really spam (10)</th><td>6</td><td>4</td></tr><tr><th>Really not spam (90)</th><td>3</td><td>87</td></tr></table><p class="small">Accuracy (6 + 87)/100 = <b>0.93</b>; it catches 60% of spam, wrongly flagging 3 good emails.</p></div>
+</div>
+<p>With <b>imbalanced classes</b>, accuracy rewards ignoring the rare class. Look at the confusion matrix, precision and recall (the <a href="../week-07/explained.html#eval">week-7 calculator</a> has these as presets).</p>
+<div class="mcq" data-answer="1"><p class="q">Myth or reality: “99% accuracy can come from a useless model.”</p><ol><li>Myth</li><li>Reality</li></ol><p class="mcq-explain">Reality: model 1 above. Also from the lecture: “More layers always mean a better model”, MYTH. “Hidden layers are hidden because they're secret”, MYTH (they're just not inputs or outputs). “More epochs always help”, MYTH (overfitting). “Whatever I type into an AI gets added to the model straight away”, MYTH. “Training the same network twice from different random starts can give different results”, REALITY. The slide also marks “If the AI sounds confident, it's right” as REALITY, but week 10 lists the same claim as a <b>MYTH</b>, and that's the correct reading: fluent and confident ≠ correct.</p></div>
+<div class="callout recap"><b>Summary</b><ul>
+<li>Perceptron: z = Σxw + b → activation. It learns by w ← w + η(t − y)x.</li>
+<li>One neuron = one line; hidden layers + non-linear activations handle XOR and beyond.</li>
+<li>Training: forward pass → loss → backpropagation (chain rule) → gradient step, for many epochs.</li>
+<li>Watch the learning rate and the train/validation curves; use early stopping and dropout against overfitting.</li>
+<li>Evaluate on held-out data and don't trust accuracy alone on imbalanced data.</li>
+<li>For a project: start with the question, not the dataset. Does the dataset contain the answer? Tools: TensorFlow/Keras, PyTorch.</li></ul></div>
+
+<script>
+AAI.ready(function () {
+  function step(z) { return z > 0 ? 1 : 0; }
+  // ---- perceptron calculator ----
+  (function () {
+    var W = AAI.$("#w-pc"), svg = AAI.$("#pc-svg");
+    function set(w) { ["w1", "w2", "w3", "b"].forEach(function (k, i) { AAI.$("#pc-" + k).value = w[i]; }); draw(); }
+    function draw() { var e = AAI.$("#pc-e").value.split(",").map(Number), w = ["w1", "w2", "w3", "b"].map(function (k) { var v = +AAI.$("#pc-" + k).value; AAI.$("#pc-" + k + "v").textContent = v.toFixed(2); return v; });
+      var x = [e[0], e[1], e[2], 1], names = ["Exclamation marks", "Links", "“free” count", "Bias"], z = 0, t = AAI.clear(AAI.$("#pc-t"));
+      t.appendChild(AAI.el("tr", {}, ["Feature", "x", "w", "x × w"].map(function (h) { return AAI.el("th", { text: h }); })));
+      x.forEach(function (xi, i) { z += xi * w[i]; t.appendChild(AAI.el("tr", {}, [names[i], xi, AAI.fmt(w[i], 2), AAI.fmt(xi * w[i], 2)].map(function (v, j) { return AAI.el("td", { class: j ? "num" : "", text: v }); }))); });
+      t.appendChild(AAI.el("tr", {}, [AAI.el("th", { text: "z = sum" }), AAI.el("td"), AAI.el("td"), AAI.el("th", { class: "num", text: AAI.fmt(z, 2) })]));
+      AAI.clear(svg); var a = AAI.axes(svg, { x0: -3, x1: 3, y0: -0.1, y1: 1.15, left: 30, right: 10, top: 10, bottom: 30, width: 300, height: 170, xticks: [-3, -2, -1, 0, 1, 2, 3], yticks: [0, 1], xlabel: "z" });
+      AAI.svg("polyline", { points: a.x(-3) + "," + a.y(0) + " " + a.x(0) + "," + a.y(0) + " " + a.x(0) + "," + a.y(1) + " " + a.x(3) + "," + a.y(1), class: "line l1" }, svg);
+      var zc = Math.max(-3, Math.min(3, z)); AAI.svg("circle", { cx: a.x(zc), cy: a.y(step(z)), r: 7, class: "dot c2" }, svg);
+      var y = step(z), lab = e[3]; AAI.live(W, "z = " + AAI.fmt(z, 2) + " → y = <b>" + y + "</b> (" + (y ? "spam" : "not spam") + ") · true label: " + (lab ? "spam" : "not spam") + " → " + (y === lab ? "<span class='ok'>correct</span>" : "<span class='no'>wrong</span>")); }
+    AAI.$("#pc-rand").addEventListener("click", function () { set([-0.1, 0.2, 0.8, 0.6]); }); AAI.$("#pc-upd").addEventListener("click", function () { set([-0.1, 0.2, 1.5, -0.5]); });
+    ["#pc-e", "#pc-w1", "#pc-w2", "#pc-w3", "#pc-b"].forEach(function (id) { AAI.$(id).addEventListener("input", draw); AAI.$(id).addEventListener("change", draw); }); draw();
+  })();
+  // ---- perceptron rule ----
+  (function () {
+    var W = AAI.$("#w-rule"), EX = [["A", [3, 1, 3], 1], ["B", [0, 1, 0], 0], ["D", [1, 2, 0], 1]], eta = 0.25, w, b, rows;
+    function z(x) { return x[0] * w[0] + x[1] * w[1] + x[2] * w[2] + b; }
+    function reset() { w = [-0.1, 0.2, 0.8]; b = 0.6; rows = [["start", null]]; draw("Lecture start weights. Present an email."); }
+    function present(i) { var e = EX[i], zb = z(e[1]), y = step(zb), err = e[2] - y; if (err) { w = w.map(function (wi, k) { return wi + eta * err * e[1][k]; }); b += eta * err; }
+      var za = z(e[1]); rows.push([e[0] + (err ? " ✗ → update" : " ✓ no change"), e]); return "Email " + e[0] + ": z = " + AAI.fmt(zb, 2) + " → y = " + y + ", t = " + e[2] + (err ? ", t − y = " + err + " → w ← w + " + (eta * err) + "·x, b ← b + " + (eta * err) + ". New z = " + AAI.fmt(za, 2) + "." : ": correct, nothing changes."); }
+    function draw(msg) { var t = AAI.clear(AAI.$("#ru-t")); t.appendChild(AAI.el("tr", {}, ["after", "w₁", "w₂", "w₃", "b", "z(A)", "z(B)", "z(D)"].map(function (h) { return AAI.el("th", { text: h }); })));
+      var last = rows.slice(-8); last.forEach(function (r, i) { var tr = AAI.el("tr", {}, [AAI.el("td", { text: r[0] })]); if (i === last.length - 1) { [w[0], w[1], w[2], b].forEach(function (v) { tr.appendChild(AAI.el("td", { class: "num", text: AAI.fmt(v, 2) })); }); EX.forEach(function (e) { var zz = z(e[1]); tr.appendChild(AAI.el("td", { class: "num", html: AAI.fmt(zz, 2) + (step(zz) === e[2] ? " <span class='ok'>✓</span>" : " <span class='no'>✗</span>") })); }); } else { for (var k = 0; k < 7; k++) tr.appendChild(AAI.el("td", { class: "muted", text: "·" })); } t.appendChild(tr); });
+      AAI.live(W, msg); }
+    AAI.$$("#w-rule [data-ex]").forEach(function (bt) { bt.addEventListener("click", function () { draw(present(+bt.getAttribute("data-ex"))); }); });
+    AAI.$("#ru-ep").addEventListener("click", function () { var ep = 0, bad = 1; while (bad && ep < 50) { bad = 0; for (var i = 0; i < 3; i++) { if (step(z(EX[i][1])) !== EX[i][2]) bad++; present(i); } ep++; }
+      draw(bad ? "Not converged after 50 epochs." : "<span class='ok'>All three emails correct</span> after " + ep + " epoch(s) through the data."); });
+    AAI.$("#ru-r").addEventListener("click", reset); reset();
+  })();
+  // ---- decision line ----
+  (function () {
+    var W = AAI.$("#w-line"), svg = AAI.$("#ln-svg");
+    var P = [[1, 1, 0], [1.5, 2.5, 0], [2, 4, 0], [0.5, 3, 0], [2.5, 5, 0], [1, 5.5, 0], [3.5, 1, 1], [4, 2.5, 1], [5, 3.5, 1], [4.5, 0.5, 1], [5.5, 2, 1], [3, 0.5, 1]];
+    function get() { return ["w1", "w2", "b"].map(function (k) { var v = +AAI.$("#ln-" + k).value; AAI.$("#ln-" + k + "v").textContent = v.toFixed(2); return v; }); }
+    function draw() { var p = get(); AAI.clear(svg); var a = AAI.axes(svg, { x0: 0, x1: 6, y0: 0, y1: 6, left: 34, right: 10, top: 10, bottom: 34, width: 420, height: 320, xticks: [0, 1, 2, 3, 4, 5, 6], yticks: [0, 1, 2, 3, 4, 5, 6], xlabel: "feature 1", ylabel: "feature 2" });
+      if (Math.abs(p[1]) > 1e-6) { var y0 = -(p[0] * 0 + p[2]) / p[1], y6 = -(p[0] * 6 + p[2]) / p[1]; AAI.svg("line", { x1: a.x(0), y1: a.y(y0), x2: a.x(6), y2: a.y(y6), class: "line l8" }, svg); }
+      else if (Math.abs(p[0]) > 1e-6) { var xv = -p[2] / p[0]; AAI.svg("line", { x1: a.x(xv), y1: a.y(0), x2: a.x(xv), y2: a.y(6), class: "line l8" }, svg); }
+      var ok = 0; P.forEach(function (q) { var y = step(p[0] * q[0] + p[1] * q[1] + p[2]), good = y === q[2]; if (good) ok++; var c = AAI.svg("circle", { cx: a.x(q[0]), cy: a.y(q[1]), r: 7, class: good ? "dot c" + (q[2] ? 2 : 1) : "", style: good ? "" : "fill:var(--surface);stroke-width:3;stroke:var(--s" + (q[2] ? 2 : 1) + ")" }, svg); AAI.svg("title", { text: (q[2] ? "spam" : "not spam") + " (" + q[0] + ", " + q[1] + ") predicted " + (y ? "spam" : "not spam") }, c); });
+      svg.setAttribute("clip-path", ""); AAI.live(W, "Line: " + AAI.fmt(p[0], 2) + "x₁ + " + AAI.fmt(p[1], 2) + "x₂ + " + AAI.fmt(p[2], 2) + " = 0 · <b>" + ok + " of 12</b> points classified correctly."); return ok; }
+    AAI.$("#ln-learn").addEventListener("click", function () { var p = get(), eta = 0.1; P.forEach(function (q) { var err = q[2] - step(p[0] * q[0] + p[1] * q[1] + p[2]); p[0] += eta * err * q[0]; p[1] += eta * err * q[1]; p[2] += eta * err; });
+      AAI.$("#ln-w1").value = Math.max(-2, Math.min(2, p[0])); AAI.$("#ln-w2").value = Math.max(-2, Math.min(2, p[1])); AAI.$("#ln-b").value = Math.max(-6, Math.min(6, p[2])); draw(); });
+    AAI.$("#ln-reset").addEventListener("click", function () { AAI.$("#ln-w1").value = 0.75; AAI.$("#ln-w2").value = -0.5; AAI.$("#ln-b").value = 1; draw(); });
+    ["w1", "w2", "b"].forEach(function (k) { AAI.$("#ln-" + k).addEventListener("input", draw); }); draw();
+  })();
+  // ---- XOR ----
+  (function () {
+    var W = AAI.$("#w-xor"), net = AAI.$("#xo-net"), plot = AAI.$("#xo-plot");
+    function draw() { var x1 = AAI.$("#xo-1").checked ? 1 : 0, x2 = AAI.$("#xo-2").checked ? 1 : 0, or = step(x1 + x2 - 0.5), and = step(x1 + x2 - 1.5), zo = or - and - 0.5, y = step(zo);
+      AAI.clear(net); var N = { x1: [40, 60], x2: [40, 160], or: [190, 60], and: [190, 160], out: [330, 110] };
+      [["x1", "or", "1"], ["x2", "or", "1"], ["x1", "and", "1"], ["x2", "and", "1"], ["or", "out", "+1"], ["and", "out", "−1"]].forEach(function (e) { var a = N[e[0]], b = N[e[1]]; AAI.svg("line", { x1: a[0] + 20, y1: a[1], x2: b[0] - 22, y2: b[1], class: "edge" }, net); AAI.svg("text", { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 - 5, text: e[2] }, net); });
+      [["x1", "x₁=" + x1, x1], ["x2", "x₂=" + x2, x2], ["or", "OR=" + or, or], ["and", "AND=" + and, and], ["out", "ŷ=" + y, y]].forEach(function (n) { var p = N[n[0]]; AAI.svg("circle", { cx: p[0], cy: p[1], r: 22, class: "node" + (n[2] ? " current" : "") }, net); AAI.svg("text", { x: p[0], y: p[1] + 4, "text-anchor": "middle", class: n[2] ? "on-accent" : "ink", text: n[1] }, net); });
+      AAI.svg("text", { x: 190, y: 28, "text-anchor": "middle", text: "bias −0.5" }, net); AAI.svg("text", { x: 190, y: 202, "text-anchor": "middle", text: "bias −1.5" }, net); AAI.svg("text", { x: 330, y: 150, "text-anchor": "middle", text: "bias −0.5" }, net);
+      AAI.clear(plot); var a = AAI.axes(plot, { x0: -0.4, x1: 1.4, y0: -0.4, y1: 1.4, left: 26, right: 8, top: 8, bottom: 26, width: 220, height: 220, xticks: [0, 1], yticks: [0, 1] });
+      AAI.svg("line", { x1: a.x(-0.4), y1: a.y(0.9), x2: a.x(0.9), y2: a.y(-0.4), class: "line l3" }, plot); AAI.svg("line", { x1: a.x(0.1), y1: a.y(1.4), x2: a.x(1.4), y2: a.y(0.1), class: "line l2" }, plot);
+      [[0, 0], [0, 1], [1, 0], [1, 1]].forEach(function (q) { var v = q[0] ^ q[1]; AAI.svg("circle", { cx: a.x(q[0]), cy: a.y(q[1]), r: q[0] === x1 && q[1] === x2 ? 10 : 7, class: v ? "dot c1" : "", style: v ? "" : "fill:var(--surface);stroke:var(--s1);stroke-width:2.5" }, plot); });
+      AAI.svg("text", { x: a.x(-0.35), y: a.y(1.3), text: "OR line", style: "fill:var(--s3)" }, plot); AAI.svg("text", { x: a.x(0.75), y: a.y(1.3), text: "AND line", style: "fill:var(--s2)" }, plot);
+      AAI.live(W, "x = (" + x1 + ", " + x2 + "): OR = step(" + x1 + " + " + x2 + " − 0.5) = " + or + "; AND = step(" + x1 + " + " + x2 + " − 1.5) = " + and + "; output z = " + or + " − " + and + " − 0.5 = " + zo.toFixed(1) + " → <b>XOR = " + y + "</b>."); }
+    AAI.$("#xo-1").addEventListener("change", draw); AAI.$("#xo-2").addEventListener("change", draw); draw();
+  })();
+  // ---- params ----
+  (function () { var W = AAI.$("#w-param"); function d() { var n = (+AAI.$("#pa-w").value) * (+AAI.$("#pa-h").value) * (+AAI.$("#pa-c").value), u = +AAI.$("#pa-u").value, o = +AAI.$("#pa-o").value, p1 = n * u + u, p2 = u * o + o;
+      AAI.live(W, "Inputs after flattening: <b>" + n.toLocaleString() + "</b>. Dense(" + u + "): " + n.toLocaleString() + " × " + u + " + " + u + " = <b>" + p1.toLocaleString() + "</b> params. Output Dense(" + o + "): " + u + " × " + o + " + " + o + " = <b>" + p2.toLocaleString() + "</b>. Total <b>" + (p1 + p2).toLocaleString() + "</b>."); }
+    ["w", "h", "c", "u", "o"].forEach(function (k) { AAI.$("#pa-" + k).addEventListener("input", d); }); d(); })();
+  // ---- activations ----
+  (function () {
+    var W = AAI.$("#w-act"), svg = AAI.$("#ac-svg"), fs = [["step", step, "l1", "c1"], ["sigmoid", function (z) { return 1 / (1 + Math.exp(-z)); }, "l2", "c2"], ["tanh", Math.tanh, "l3", "c3"], ["ReLU", function (z) { return Math.max(0, z); }, "", "c7"]];
+    function draw() { var z = +AAI.$("#ac-z").value; AAI.$("#ac-zv").textContent = z.toFixed(1); AAI.clear(svg);
+      var a = AAI.axes(svg, { x0: -5, x1: 5, y0: -1.2, y1: 3, left: 36, right: 10, top: 10, bottom: 32, width: 600, height: 260, xticks: [-4, -2, 0, 2, 4], yticks: [-1, 0, 1, 2, 3], xlabel: "z" });
+      fs.forEach(function (f) { var pts = []; for (var v = -5; v <= 5.001; v += 0.05) pts.push(a.x(v) + "," + a.y(Math.min(3, f[1](v)))); AAI.svg("polyline", { points: pts.join(" "), class: "line " + f[2], style: f[0] === "ReLU" ? "stroke:var(--s7)" : "" }, svg); AAI.svg("circle", { cx: a.x(z), cy: a.y(Math.min(3, f[1](z))), r: 5, class: "dot " + f[3] }, svg); });
+      AAI.live(W, fs.map(function (f) { return f[0] + "(" + z.toFixed(1) + ") = <b>" + AAI.fmt(f[1](z), 3) + "</b>"; }).join(" · ")); }
+    AAI.$("#ac-z").addEventListener("input", draw); draw();
+  })();
+  // ---- backprop ----
+  (function () {
+    var W = AAI.$("#w-bp"), w1, w2, hist;
+    function sig(v) { return 1 / (1 + Math.exp(-v)); }
+    function fwd(a, b) { var x = +AAI.$("#bp-x").value, t = +AAI.$("#bp-t").value, z1 = a * x, h = sig(z1), y = b * h; return { x: x, t: t, z1: z1, h: h, y: y, J: (y - t) * (y - t) }; }
+    function reset() { w1 = 0.5; w2 = 0.5; hist = []; draw(); }
+    function grads() { var f = fwd(w1, w2), dJdy = 2 * (f.y - f.t), dydw2 = f.h, dydh = w2, dhdz = f.h * (1 - f.h), dzdw1 = f.x; return { f: f, g2: dJdy * dydw2, g1: dJdy * dydh * dhdz * dzdw1, dJdy: dJdy, dhdz: dhdz }; }
+    function draw() { var g = grads(), f = g.f, e = 1e-4, n2 = (fwd(w1, w2 + e).J - fwd(w1, w2 - e).J) / (2 * e), n1 = (fwd(w1 + e, w2).J - fwd(w1 - e, w2).J) / (2 * e), t = AAI.clear(AAI.$("#bp-tab"));
+      t.appendChild(AAI.el("tr", {}, ["", "value", "chain rule", "numerical check"].map(function (h) { return AAI.el("th", { text: h }); })));
+      [["w₁, w₂", AAI.fmt(w1, 4) + ", " + AAI.fmt(w2, 4), "", ""], ["forward: z₁, h, ŷ", AAI.fmt(f.z1, 3) + ", " + AAI.fmt(f.h, 3) + ", " + AAI.fmt(f.y, 3), "", ""], ["loss J", AAI.fmt(f.J, 5), "", ""],
+       ["∂J/∂w₂", AAI.fmt(g.g2, 5), "∂J/∂ŷ · ∂ŷ/∂w₂ = " + AAI.fmt(g.dJdy, 3) + " × " + AAI.fmt(f.h, 3), AAI.fmt(n2, 5)],
+       ["∂J/∂w₁", AAI.fmt(g.g1, 5), "∂J/∂ŷ · ∂ŷ/∂h · ∂h/∂z₁ · ∂z₁/∂w₁ = " + AAI.fmt(g.dJdy, 3) + " × " + AAI.fmt(w2, 3) + " × " + AAI.fmt(g.dhdz, 3) + " × " + AAI.fmt(f.x, 2), AAI.fmt(n1, 5)]].forEach(function (r) { t.appendChild(AAI.el("tr", {}, r.map(function (v) { return AAI.el("td", { text: v }); }))); });
+      AAI.live(W, hist.length ? "After " + hist.length + " step(s): J went " + hist.map(function (v) { return AAI.fmt(v, 4); }).slice(-4).join(" → ") + " → <b>" + AAI.fmt(f.J, 4) + "</b>." : "Loss J = " + AAI.fmt(f.J, 4) + ". Take a gradient step: w ← w − η·∂J/∂w."); }
+    AAI.$("#bp-step").addEventListener("click", function () { var g = grads(), eta = +AAI.$("#bp-eta").value; hist.push(g.f.J); w1 -= eta * g.g1; w2 -= eta * g.g2; draw(); });
+    AAI.$("#bp-r").addEventListener("click", reset); ["x", "t", "eta"].forEach(function (k) { AAI.$("#bp-" + k).addEventListener("input", draw); }); reset();
+  })();
+  // ---- softmax ----
+  (function () { var W = AAI.$("#w-sm"), svg = AAI.$("#sm-svg"); function d() { var a = +AAI.$("#sm-a").value, b = +AAI.$("#sm-b").value; AAI.$("#sm-av").textContent = a.toFixed(2); AAI.$("#sm-bv").textContent = b.toFixed(2);
+      var ea = Math.exp(a), eb = Math.exp(b), pa = ea / (ea + eb), pb = eb / (ea + eb); AAI.clear(svg); var x = AAI.scale(0, 1, 60, 390);
+      [["cat", pa, "c1"], ["dog", pb, "c2"]].forEach(function (r, i) { var y = 15 + i * 45; AAI.svg("text", { x: 50, y: y + 18, "text-anchor": "end", class: "ink", text: r[0] }, svg); AAI.svg("rect", { x: 60, y: y, width: 330, height: 28, rx: 4, style: "fill:var(--surface-2)" }, svg); AAI.svg("rect", { x: 60, y: y, width: Math.max(2, x(r[1]) - 60), height: 28, rx: 4, class: r[2] }, svg); AAI.svg("text", { x: 66, y: y + 19, class: r[1] > 0.12 ? "on-accent" : "ink", text: r[1].toFixed(2) }, svg); });
+      AAI.live(W, "softmax = e^" + a.toFixed(2) + " / (e^" + a.toFixed(2) + " + e^" + b.toFixed(2) + ") = <b>" + pa.toFixed(2) + "</b> cat, <b>" + pb.toFixed(2) + "</b> dog. Sum = " + (pa + pb).toFixed(2) + "."); }
+    AAI.$("#sm-a").addEventListener("input", d); AAI.$("#sm-b").addEventListener("input", d); d(); })();
+  // ---- learning rate ----
+  (function () { var W = AAI.$("#w-lrate"), svg = AAI.$("#lrt-svg"), w, path;
+    function reset() { w = -2.5; path = [w]; draw(); }
+    function draw() { AAI.clear(svg); var a = AAI.axes(svg, { x0: -4, x1: 4, y0: 0, y1: 12, left: 36, right: 10, top: 10, bottom: 32, width: 500, height: 240, xticks: [-4, -2, 0, 2, 4], yticks: [0, 4, 8, 12], xlabel: "weight w", ylabel: "loss J = w²" });
+      var pts = []; for (var v = -3.46; v <= 3.46; v += 0.05) pts.push(a.x(v) + "," + a.y(v * v)); AAI.svg("polyline", { points: pts.join(" "), class: "line l1" }, svg);
+      var vis = path.filter(function (p) { return Math.abs(p) <= 4; }); AAI.svg("polyline", { points: vis.map(function (p) { return a.x(p) + "," + a.y(Math.min(12, p * p)); }).join(" "), class: "line l2", style: "stroke-width:1.5" }, svg);
+      vis.forEach(function (p, i) { AAI.svg("circle", { cx: a.x(p), cy: a.y(Math.min(12, p * p)), r: i === vis.length - 1 ? 6 : 3.5, class: "dot c2" }, svg); });
+      AAI.live(W, "Step " + (path.length - 1) + ": w = " + AAI.fmt(w, 3) + ", loss = " + AAI.fmt(w * w, 4) + (Math.abs(w) > 4 ? " <span class='no'>(off the chart: diverged)</span>" : "") + ". Each step: w ← w − lr · 2w."); }
+    AAI.$("#lrt-s").addEventListener("click", function () { w = w - (+AAI.$("#lrt-a").value) * 2 * w; path.push(w); draw(); });
+    AAI.$("#lrt-r").addEventListener("click", reset); AAI.$("#lrt-a").addEventListener("change", reset); reset(); })();
+  // ---- overfitting ----
+  (function () { var W = AAI.$("#w-of"), svg = AAI.$("#of-svg");
+    function curves(drop) { var tr = [], va = []; for (var e = 1; e <= 60; e++) { var k = drop ? 0.07 : 0.11; tr.push(Math.min(0.995, 0.5 + 0.49 * (1 - Math.exp(-k * e)) + (drop ? 0 : 0.0012 * Math.max(0, e - 20)))); var peak = drop ? 0.905 : 0.88, pe = drop ? 32 : 18; va.push(0.5 + (peak - 0.5) * (1 - Math.exp(-0.13 * e)) - (drop ? 0.0006 : 0.0028) * Math.max(0, e - pe)); } return [tr, va]; }
+    function draw() { var E = +AAI.$("#of-e").value, drop = AAI.$("#of-d").checked, c = curves(drop); AAI.$("#of-ev").textContent = E; AAI.clear(svg);
+      var a = AAI.axes(svg, { x0: 1, x1: 60, y0: 0.5, y1: 1, left: 40, right: 10, top: 10, bottom: 34, width: 560, height: 260, xticks: [1, 10, 20, 30, 40, 50, 60], yticks: [0.5, 0.6, 0.7, 0.8, 0.9, 1], xlabel: "epoch", ylabel: "accuracy" });
+      [[c[0], "l1"], [c[1], "l2"]].forEach(function (s) { AAI.svg("polyline", { points: s[0].slice(0, E).map(function (v, i) { return a.x(i + 1) + "," + a.y(v); }).join(" "), class: "line " + s[1] }, svg); });
+      var best = c[1].indexOf(Math.max.apply(null, c[1])); AAI.svg("line", { x1: a.x(best + 1), x2: a.x(best + 1), y1: 10, y2: 226, class: "edge", style: "stroke-dasharray:4 4" }, svg); AAI.svg("text", { x: a.x(best + 1) + 4, y: 22, text: "best validation (epoch " + (best + 1) + ")" }, svg);
+      var gap = c[0][E - 1] - c[1][E - 1]; AAI.live(W, "Stopped at epoch " + E + ": training " + c[0][E - 1].toFixed(3) + ", validation <b>" + c[1][E - 1].toFixed(3) + "</b> (gap " + gap.toFixed(3) + "). " + (E < best - 3 ? "Still <b>underfitting</b>: keep training." : E > best + 8 ? "<b>Overfitting</b>: validation has dropped from its peak of " + c[1][best].toFixed(3) + "." : "Near the best point: a good place for <b>early stopping</b>.")); }
+    AAI.$("#of-e").addEventListener("input", draw); AAI.$("#of-d").addEventListener("change", draw); draw(); })();
+});
+</script>
+</main>
+</body>
+</html>

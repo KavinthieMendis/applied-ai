@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 8 · Neural networks tutorial — Q&amp;A</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="8" data-kind="tutorial">
+<main class="content">
+<p class="tag">Week 8 · Tutorial: Artificial Neural Networks</p>
+<h1>Neural networks tutorial: questions &amp; answers</h1>
+<p class="lede">Forward propagation by hand, then the notebook: a dense network on Fashion-MNIST, hyperparameter tuning, and a small regression network that predicts tomorrow's temperature.</p>
+<p class="small muted">Sheet: <code>weeks/week-08-neural-networks/tutorial/Tutorial-08-Neural-Networks.pdf</code>; notebook <code>Tutorial_ANN.ipynb</code> (Google Colab). The notebook calls it “MNIST” but loads <b>Fashion-MNIST</b> (clothing images). Training answers describe typical behaviour: your exact numbers depend on the run.</p>
+<span class="qa-intro-end"></span>
+
+<h2 id="hand">Part 1: Forward propagation by hand</h2>
+<article class="qa" id="q1a">
+  <h3>Q1a. Perceptron output for x₁ = 5, x₂ = 10</h3>
+  <p>Weights: x₁ → 3, x₂ → 1, bias input 1 with weight −1. Activation: y = 0 if z &lt; 10, y = 1 if z ≥ 10.</p>
+  <div class="qa-hint">z = x₁·w₁ + x₂·w₂ + 1·w_bias. Then compare z with the threshold 10 (not 0 this time!).</div>
+  <div class="qa-a"><p>z = 5 × 3 + 10 × 1 + 1 × (−1) = 15 + 10 − 1 = <b>24</b>. Since 24 ≥ 10, <b>y = 1</b>.</p></div>
+</article>
+<article class="qa" id="q1b">
+  <h3>Q1b. Same perceptron, x₁ = 1, x₂ = 2</h3>
+  <div class="qa-a"><p>z = 1 × 3 + 2 × 1 − 1 = 3 + 2 − 1 = <b>4</b>. Since 4 &lt; 10, <b>y = 0</b>.</p></div>
+</article>
+
+<h2 id="clf">Part 2: Notebook · Classification (Fashion-MNIST)</h2>
+<article class="qa" id="n1">
+  <h3>Q1. How many images in train and test? What size are they?</h3>
+  <div class="qa-hint"><code>train_images.shape</code>, <code>len(test_images)</code></div>
+  <div class="qa-a">
+<pre><code>print(train_images.shape, test_images.shape)   # (60000, 28, 28) (10000, 28, 28)</code></pre>
+    <p><b>60,000 training</b> and <b>10,000 test</b> images, each <b>28 × 28 pixels</b>, greyscale (one channel, values 0–255).</p>
+  </div>
+</article>
+<article class="qa" id="n2">
+  <h3>Q2. Images per class in the training set? Is it balanced?</h3>
+  <div class="qa-a">
+<pre><code>for i, name in enumerate(class_names):
+    print(name, np.count_nonzero(train_labels == i))</code></pre>
+    <p>Every class has <b>6,000</b> training images (10 × 6,000 = 60,000), so it's <b>perfectly balanced</b>. That's why plain accuracy is a reasonable metric here (contrast with the spam example in the lecture).</p>
+  </div>
+</article>
+<article class="qa" id="n2b">
+  <h3>Extra: how many trainable parameters does the model have?</h3>
+  <p><code>Flatten(28×28) → Dense(128, relu) → Dense(10)</code>. Check against <code>model.summary()</code>.</p>
+  <div class="qa-a"><p>Flatten: 784 inputs, 0 parameters. Dense(128): 784 × 128 + 128 = <b>100,480</b>. Dense(10): 128 × 10 + 10 = <b>1,290</b>. Total <b>101,770</b>. (Try the parameter calculator on <a href="explained.html#design">Week 8 explained</a>.)</p></div>
+</article>
+<article class="qa" id="n3">
+  <h3>Q3. At epoch 10, is validation accuracy higher or lower than training accuracy? Why?</h3>
+  <div class="qa-a"><p>Typically <b>lower</b>: on a standard run, training accuracy reaches about 0.91 by epoch 10 while validation (here the test set is used for validation) sits around 0.88. The network is optimised on the training images, so it fits them slightly better than images it has never seen. The gap is the start of <b>overfitting</b> (generalisation error). If your run shows the opposite on some epoch, that's noise, not a rule.</p></div>
+</article>
+<article class="qa" id="n4">
+  <h3>Q4. Could accuracy improve? What happens with more epochs?</h3>
+  <div class="qa-a"><p>Training accuracy and loss keep improving with more epochs, but validation accuracy flattens out and validation loss usually starts to <b>rise</b>. More epochs mainly increase overfitting rather than real performance. Better ways to improve: tune the learning rate, add regularisation (dropout, early stopping), change the architecture (more units/layers in moderation, or a <b>CNN</b>, which suits images: week 9), normalise pixels to [0, 1], or augment the data.</p></div>
+</article>
+<article class="qa" id="n5">
+  <h3>Q5. Did the model predict the first 5 test images correctly? Which had the lowest confidence and why?</h3>
+  <div class="qa-a"><p>The first five test labels are Ankle boot, Pullover, Trouser, Trouser, Shirt. A typical run gets all five (or four of five) right with high confidence on the boot and trousers. The least confident is usually the <b>Shirt</b>. Shirts look similar to T-shirts/tops, pullovers and coats at 28 × 28 greyscale, so probability mass spreads across those classes. Trousers and footwear have distinctive shapes. Your exact probabilities will differ.</p></div>
+</article>
+<article class="qa" id="n6">
+  <h3>Tasks 1–4. Hyperparameter search: which changes helped?</h3>
+  <p>Epochs (50, 100), learning rate (0.01, 0.0001), dense units (256), an extra Dense layer.</p>
+  <div class="qa-a"><ul>
+    <li><b>More epochs (50/100)</b>: training accuracy climbs towards 0.97+, validation peaks early (about 0.89–0.90) then stalls or drops while validation loss rises. Overfitting, not improvement.</li>
+    <li><b>Learning rate 0.01</b>: faster but noisier; can be slightly worse or unstable. <b>0.0001</b>: very slow, so after 10 epochs it's still behind; it needs many more epochs.</li>
+    <li><b>256 units</b>: small gain at most, with more parameters (≈ 203k) and more overfitting risk.</li>
+    <li><b>Extra Dense layer</b> (e.g. 64 or 128 units with ReLU, placed before the 10-unit output): little change on this problem; more capacity ≠ better. Don't put an activation on the final layer, because the loss uses <code>from_logits=True</code>.</li>
+  </ul><p>The usual conclusion: the dense network plateaus around 88–90% on Fashion-MNIST; the biggest jumps come from switching to a CNN (next week), not from tuning a dense net.</p></div>
+</article>
+
+<h2 id="reg">Part 3: Notebook · Regression (temperature)</h2>
+<article class="qa" id="n7">
+  <h3>How is the dataset built, and how big are the sets?</h3>
+  <div class="qa-a"><p>200 days of a noisy sine wave (scaled to roughly 5–25 °C). Each example uses a <b>window</b> of the last 5 days as input X and the next day as target y, giving 200 − 5 = <b>195</b> examples. The first 80% (<b>156</b>) are training, the last <b>39</b> test. The split is by time, not shuffled, which is right for forecasting. The model is <code>Dense(64, relu) → Dense(1)</code> with MSE loss (regression: one numeric output, no activation).</p></div>
+</article>
+<article class="qa" id="n8">
+  <h3>Q6. Calculate the MSE of the model</h3>
+  <div class="qa-a">
+<pre><code>from sklearn.metrics import mean_squared_error
+mse = mean_squared_error(y_test, predicted_temp)
+print(f"Test MSE: {mse:.3f}  (RMSE {mse**0.5:.2f} °C)")</code></pre>
+    <p>Expect a small value (well under 1–2 °C², depending on the run), because the series is smooth with little noise. Report RMSE too, since it's in °C and easier to interpret.</p>
+  </div>
+</article>
+<article class="qa" id="n9">
+  <h3>User interaction: ask for the last 5 days and predict tomorrow</h3>
+  <div class="qa-a">
+<pre><code>temps = []
+for d in range(5, 0, -1):
+    temps.append(float(input(f"Temperature {d} day(s) ago (°C): ")))
+x_new = np.array([temps])                # shape (1, 5): oldest → newest
+pred = model.predict(x_new, verbose=0)[0][0]
+print(f"Predicted temperature tomorrow: {pred:.1f} °C")</code></pre>
+    <p>Keep the same order as training (oldest first) and the 2-D shape <code>(1, 5)</code>. Warn the user that inputs far outside the training range (e.g. 40 °C) are extrapolation, where the network isn't reliable.</p>
+  </div>
+</article>
+<article class="qa" id="n10">
+  <h3>Optional challenge: a new TensorFlow dataset</h3>
+  <div class="qa-a"><p>Pick a small one (e.g. <code>mnist</code> digits, <code>cifar10</code>, or a tabular dataset). Follow the same workflow: know your data (size, classes, balance), normalise, choose outputs and loss to match the task, train with a validation split, plot learning curves, then tune one hyperparameter at a time and record results in a table. Report test accuracy only once, at the end.</p></div>
+</article>
+</main>
+</body>
+</html>

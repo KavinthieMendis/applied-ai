@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 3 · Adversarial Games — explained simply</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="3" data-kind="explained">
+<main class="content">
+<p class="tag">Week 3 · Lecture 3 · Adversarial Games (Russell &amp; Norvig ch. 6 in older editions, ch. 5 in the 4th)</p>
+<h1>Adversarial games, explained simply</h1>
+<p class="lede">Search when someone is working against you: game trees, minimax, alpha-beta pruning, cutting search short with evaluation functions, and games with dice or hidden cards.</p>
+<p class="small muted">Source: <code>weeks/week-03-adversarial-games/lecture/Lecture-03-Adversarial-Games.pdf</code>. Practised in the week-4 tutorial (adversarial games sheet).</p>
+
+<div class="callout analogy"><b>The analogy for this page: chess against a careful friend</b>
+<p>Last week the map didn't fight back. Now your friend picks every other move, and they're trying to make you lose. So you can't plan a single route; you need a <b>strategy</b>: “if they do this, I do that”. Minimax is how you think when you assume your friend always plays their best move.</p></div>
+
+<h2 id="types">1. Kinds of games</h2>
+<div class="tablewrap"><table>
+<tr><th></th><th>Deterministic</th><th>Chance (dice, shuffling)</th></tr>
+<tr><th>Perfect information<br><span class="small muted">you see the whole state</span></th><td>Chess, checkers, Go, Othello, tic-tac-toe</td><td>Backgammon, Monopoly</td></tr>
+<tr><th>Imperfect information<br><span class="small muted">some state is hidden</span></th><td>Battleships, blind tic-tac-toe</td><td>Bridge, poker, Scrabble, (nuclear war)</td></tr>
+</table></div>
+<p>Most of AI's classic game work is on <b>two-player, deterministic, turn-taking, perfect-information, zero-sum</b> games. We call the players <b>MAX</b> (us) and <b>MIN</b> (the opponent). <b>Zero-sum</b> means what's good for one is exactly bad for the other: if I win +1, you get −1.</p>
+<p><b>Games vs search problems.</b> The opponent is unpredictable, so the solution is a <b>strategy</b> (a move for every possible reply), not a fixed path. And time limits mean you usually can't search to the end, so you must <b>approximate</b>.</p>
+<p class="small muted">History: Babbage considered lines of play (1846); algorithms for perfect play (Zermelo 1912, von Neumann 1944); Shannon's chess paper (1950); Turing's first chess program (1951); Samuel's learning checkers (1952–57); McCarthy proposed pruning (1956).</p>
+
+<h2 id="formal">2. A game as a search problem</h2>
+<div class="tablewrap"><table>
+<tr><th>Element</th><th>Meaning</th></tr>
+<tr><td>S<sub>0</sub></td><td>Initial state: how the game is set up</td></tr>
+<tr><td>PLAYER(s)</td><td>Whose turn it is in state s</td></tr>
+<tr><td>ACTIONS(s)</td><td>The legal moves in s</td></tr>
+<tr><td>RESULT(s, a)</td><td>Transition model: the state after move a</td></tr>
+<tr><td>TERMINAL-TEST(s)</td><td>True when the game is over (terminal states)</td></tr>
+<tr><td>UTILITY(s, p)</td><td>Final numeric value of terminal state s for player p (objective / payoff function), e.g. +1 win, 0 draw, −1 loss</td></tr>
+</table></div>
+<p>These define the <b>game tree</b>: nodes are states, edges are moves, levels alternate MAX (▲) and MIN (▽), and leaves carry utilities. One level of moves is a <b>ply</b>.</p>
+
+<h2 id="minimax">3. Minimax</h2>
+<p>The <b>minimax value</b> of a node is the best payoff MAX can guarantee from there against a perfect opponent:</p>
+<ul>
+  <li>at a terminal node: its utility;</li>
+  <li>at a MAX node: the <b>maximum</b> of its children's values;</li>
+  <li>at a MIN node: the <b>minimum</b> of its children's values.</li>
+</ul>
+<p>Values flow <i>up</i> from the leaves. MAX then picks the move leading to the highest-valued child.</p>
+<pre><code>function MINIMAX-DECISION(state): return argmax over a of MIN-VALUE(RESULT(state, a))
+function MAX-VALUE(state):
+  if TERMINAL-TEST(state): return UTILITY(state)
+  v ← −∞;  for each successor s: v ← max(v, MIN-VALUE(s));  return v
+function MIN-VALUE(state):
+  if TERMINAL-TEST(state): return UTILITY(state)
+  v ← +∞;  for each successor s: v ← min(v, MAX-VALUE(s));  return v</code></pre>
+
+<figure class="widget" id="w-ttt">
+  <figcaption class="w-title">Play tic-tac-toe against minimax</figcaption>
+  <div class="controls"><label>Who starts? <select id="ttt-first"><option value="human">You (X)</option><option value="ai">Computer (O)</option></select></label> <button class="btn ghost" type="button" id="ttt-new">New game</button> <label><input type="checkbox" id="ttt-show" checked> show minimax values of your moves</label></div>
+  <div id="ttt-board" style="display:grid;grid-template-columns:repeat(3,72px);gap:6px;margin:10px 0" role="grid" aria-label="Tic-tac-toe board"></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the small number in each empty square is that move's minimax value for you: +1 means you can force a win, 0 a draw, −1 means the computer can now force a win. From the empty board every move is 0, so tic-tac-toe is a draw with perfect play. Compare the two counts after each computer move: alpha-beta finds the <i>same</i> move while examining far fewer positions.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-ttt"), boardEl = AAI.$("#ttt-board"), b, over, count;
+  var LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  function winner(s) { for (var i = 0; i < 8; i++) { var l = LINES[i]; if (s[l[0]] && s[l[0]] === s[l[1]] && s[l[1]] === s[l[2]]) return s[l[0]]; } return s.indexOf("") < 0 ? "draw" : null; }
+  // value from O's (computer's) point of view: +1 O wins, -1 X wins
+  function mm(s, turn, ab, alpha, beta) {
+    count++;
+    var w = winner(s); if (w) return w === "O" ? 1 : w === "X" ? -1 : 0;
+    var best = turn === "O" ? -2 : 2;
+    for (var i = 0; i < 9; i++) if (!s[i]) {
+      s[i] = turn; var v = mm(s, turn === "O" ? "X" : "O", ab, alpha, beta); s[i] = "";
+      if (turn === "O") { best = Math.max(best, v); if (ab) { alpha = Math.max(alpha, v); if (alpha >= beta) break; } }
+      else { best = Math.min(best, v); if (ab) { beta = Math.min(beta, v); if (alpha >= beta) break; } }
+    }
+    return best;
+  }
+  function aiMove() {
+    var bestI = -1, bestV = -2, n1 = 0, n2 = 0;
+    for (var i = 0; i < 9; i++) if (!b[i]) {
+      b[i] = "O"; count = 0; var v = mm(b, "X", false); n1 += count; count = 0; mm(b, "X", true, -2, 2); n2 += count; b[i] = "";
+      if (v > bestV) { bestV = v; bestI = i; }
+    }
+    b[bestI] = "O";
+    return "Computer played square " + (bestI + 1) + ". Plain minimax examined <b>" + n1.toLocaleString() + "</b> positions; with alpha-beta pruning <b>" + n2.toLocaleString() + "</b>.";
+  }
+  function render(msg) {
+    AAI.clear(boardEl); var w = winner(b); over = !!w;
+    for (var i = 0; i < 9; i++) (function (i) {
+      var label = b[i];
+      var cell = AAI.el("button", { type: "button", class: "pill", style: "width:72px;height:72px;font-size:28px;border-radius:10px;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center", "aria-label": "Square " + (i + 1) + (b[i] ? " " + b[i] : " empty") });
+      if (label) cell.textContent = label;
+      else if (!over && AAI.$("#ttt-show").checked) { b[i] = "X"; count = 0; var v = -mm(b, "O", true, -2, 2); b[i] = ""; cell.appendChild(AAI.el("span", { class: "small " + (v > 0 ? "ok" : v < 0 ? "no" : "muted"), text: (v > 0 ? "+" : "") + v })); }
+      cell.disabled = !!b[i] || over;
+      cell.addEventListener("click", function () { if (b[i] || over) return; b[i] = "X"; var m = winner(b) ? "" : aiMove(); render(m); });
+      boardEl.appendChild(cell);
+    })(i);
+    var res = w === "X" ? "<span class='ok'>You won!</span> (You found a mistake in minimax? Tell your tutor.)" : w === "O" ? "<span class='no'>Computer wins.</span> One of your moves had value −1." : w === "draw" ? "Draw: the minimax value of tic-tac-toe is 0." : "";
+    AAI.live(W, (msg || "Your move (X).") + (res ? " " + res : ""));
+  }
+  function start() { b = ["", "", "", "", "", "", "", "", ""]; var m = AAI.$("#ttt-first").value === "ai" ? aiMove() : ""; render(m); }
+  AAI.$("#ttt-new").addEventListener("click", start); AAI.$("#ttt-first").addEventListener("change", start); AAI.$("#ttt-show").addEventListener("change", function () { render(); });
+  start();
+});
+</script>
+<h3>Properties of minimax</h3>
+<ul>
+  <li><b>Complete</b>: yes, if the tree is finite (chess has rules that guarantee this).</li>
+  <li><b>Optimal</b>: yes, against an optimal opponent. Against a weak opponent it's still safe, but it may miss chances to exploit their mistakes.</li>
+  <li><b>Time</b> O(b<sup>m</sup>), <b>space</b> O(bm) (it explores depth-first).</li>
+  <li>For chess, b ≈ 35 and m ≈ 100 for reasonable games, so an exact solution is completely infeasible. <i>But do we need to explore every path?</i></li>
+</ul>
+<div class="callout recap"><b>Recap</b><p>Minimax backs values up the tree: MAX takes the max of its children, MIN the min. It gives perfect play in deterministic, perfect-information games, but costs O(b<sup>m</sup>).</p></div>
+
+<h2 id="alphabeta">4. Alpha-beta pruning</h2>
+<p>We can't remove the exponent, but on average we can roughly <b>halve</b> it. Alpha-beta skips branches that cannot affect the final decision. Two numbers travel down the tree:</p>
+<ul>
+  <li><b>α</b> = the best value MAX can already guarantee on the path to the root (a lower bound);</li>
+  <li><b>β</b> = the best value MIN can already guarantee on the path to the root (an upper bound).</li>
+</ul>
+<p>As soon as a node's value is known to fall outside (α, β), stop exploring its remaining children. In the lecture example: after the first MIN node returns 3, MAX knows it can get at least 3 (α = 3). In the second MIN node the first leaf is 2, so that MIN node is worth <b>at most 2</b>. MAX will never choose it, and its other leaves are pruned.</p>
+<pre><code>function MAX-VALUE(state, α, β):
+  if TERMINAL-TEST(state): return UTILITY(state)
+  v ← −∞
+  for each successor s:
+     v ← max(v, MIN-VALUE(s, α, β))
+     if v ≥ β: return v          ← prune: MIN above won't allow this
+     α ← max(α, v)
+  return v
+(MIN-VALUE is the same with roles of α and β reversed: if v ≤ α return v; β ← min(β, v))</code></pre>
+
+<figure class="widget" id="w-ab">
+  <figcaption class="w-title">Step through alpha-beta (edit the leaves!)</figcaption>
+  <div class="controls" id="ab-leaves"></div>
+  <div class="controls">
+    <button class="btn" type="button" id="ab-step">Step ▶</button>
+    <button class="btn ghost" type="button" id="ab-run">Run to end</button>
+    <button class="btn ghost" type="button" id="ab-reset">Reset</button>
+    <button class="pill" type="button" id="ab-lect">Lecture tree</button>
+    <button class="pill" type="button" id="ab-tut">Tutorial tree</button>
+    <button class="pill" type="button" id="ab-best">Best ordering</button>
+    <button class="pill" type="button" id="ab-worst">Worst ordering</button>
+  </div>
+  <svg class="viz" id="ab-svg" viewBox="0 0 640 230" role="img" aria-label="Two-ply game tree with a MAX root, three MIN nodes and nine leaves"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> pruning <b>never changes the root's value</b>. It only skips work. With the lecture leaves (3 12 8 | 2 4 6 | 14 5 2), two leaves are pruned. “Best ordering” (each MIN node's smallest leaf first, best MIN node first) prunes the most; “Worst ordering” prunes nothing. Good move ordering matters: with perfect ordering, time drops to O(b<sup>m/2</sup>).</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-ab"), svg = AAI.$("#ab-svg"), box = AAI.$("#ab-leaves");
+  var leaves = [3, 12, 8, 2, 4, 6, 14, 5, 2], inputs = [], ev = [], k = 0;
+  for (var i = 0; i < 9; i++) { var inp = AAI.el("input", { type: "number", value: leaves[i], "aria-label": "Leaf " + (i + 1), style: "width:56px" }); inp.addEventListener("input", function () { reset(); }); inputs.push(inp); box.appendChild(inp); if (i % 3 === 2 && i < 8) box.appendChild(AAI.el("span", { class: "muted", text: "|" })); }
+  function set(arr) { arr.forEach(function (v, i) { inputs[i].value = v; }); reset(); }
+  AAI.$("#ab-lect").addEventListener("click", function () { set([3, 12, 8, 2, 4, 6, 14, 5, 2]); });
+  AAI.$("#ab-tut").addEventListener("click", function () { set([13, 12, 3, 6, 2, 4, 1, 2, 9]); });
+  AAI.$("#ab-best").addEventListener("click", function () { var v = inputs.map(function (x) { return +x.value; }); var g = [v.slice(0, 3), v.slice(3, 6), v.slice(6)].map(function (a) { return a.sort(function (p, q) { return p - q; }); }); g.sort(function (p, q) { return q[0] - p[0]; }); set([].concat.apply([], g)); });
+  AAI.$("#ab-worst").addEventListener("click", function () { var v = inputs.map(function (x) { return +x.value; }); var g = [v.slice(0, 3), v.slice(3, 6), v.slice(6)].map(function (a) { return a.sort(function (p, q) { return q - p; }); }); g.sort(function (p, q) { return p[p.length - 1] - q[q.length - 1]; }); set([].concat.apply([], g)); });
+  function compute() {
+    leaves = inputs.map(function (x) { return +x.value || 0; }); ev = [];
+    var alpha = -Infinity, beta = Infinity, rootV = -Infinity, mins = [null, null, null], seen = [], pruned = [];
+    for (var m = 0; m < 3; m++) {
+      var v = Infinity, b = beta;
+      ev.push({ msg: "MAX passes α=" + AAI.fmt(alpha, 0) + ", β=" + AAI.fmt(b, 0) + " down to MIN node " + (m + 1) + ".", focus: "m" + m, a: alpha, b: b });
+      for (var j = 0; j < 3; j++) {
+        var idx = m * 3 + j; seen.push(idx); v = Math.min(v, leaves[idx]); mins[m] = v;
+        ev.push({ msg: "MIN node " + (m + 1) + " looks at leaf " + leaves[idx] + " → its value so far is ≤ " + v + ".", focus: "l" + idx, seen: seen.slice(), mins: mins.slice(), a: alpha, b: Math.min(b, v) });
+        if (v <= alpha) {
+          for (var r = j + 1; r < 3; r++) pruned.push(m * 3 + r);
+          if (j < 2) ev.push({ msg: "<b>Prune!</b> " + v + " ≤ α=" + AAI.fmt(alpha, 0) + ": MAX already has " + AAI.fmt(alpha, 0) + " elsewhere, so MIN node " + (m + 1) + "'s other " + (2 - j) + " leaf(s) can't matter.", focus: "m" + m, seen: seen.slice(), mins: mins.slice(), pruned: pruned.slice(), a: alpha, b: v });
+          break;
+        }
+        b = Math.min(b, v);
+      }
+      rootV = Math.max(rootV, v); alpha = Math.max(alpha, v);
+      ev.push({ msg: "MIN node " + (m + 1) + " returns " + v + ". Root (MAX) best so far = " + rootV + ", so α = " + alpha + ".", focus: "root", seen: seen.slice(), mins: mins.slice(), pruned: pruned.slice(), root: rootV, a: alpha, b: Infinity });
+    }
+    var plain = Math.max(Math.min.apply(null, leaves.slice(0, 3)), Math.min.apply(null, leaves.slice(3, 6)), Math.min.apply(null, leaves.slice(6)));
+    ev.push({ msg: "<span class='ok'>Done.</span> Root value = <b>" + rootV + "</b> (plain minimax also gives " + plain + "). Leaves examined: " + seen.length + "/9; pruned: " + (pruned.length ? pruned.map(function (p) { return "A" + (Math.floor(p / 3) + 1) + (p % 3 + 1); }).join(", ") : "none") + ".", seen: seen, mins: mins, pruned: pruned, root: rootV, end: true });
+  }
+  function draw() {
+    AAI.clear(svg); var s = k > 0 ? ev[k - 1] : { seen: [], mins: [null, null, null], pruned: [] };
+    s.mins = s.mins || [null, null, null]; s.seen = s.seen || []; s.pruned = s.pruned || [];
+    var R = [320, 30], M = [[110, 110], [320, 110], [530, 110]];
+    function L(i) { var m = Math.floor(i / 3), j = i % 3; return [M[m][0] + (j - 1) * 62, 190]; }
+    for (var m = 0; m < 3; m++) {
+      AAI.svg("line", { x1: R[0], y1: R[1] + 14, x2: M[m][0], y2: M[m][1] - 14, class: "edge" }, svg);
+      AAI.svg("text", { x: (R[0] + M[m][0]) / 2 - 12, y: (R[1] + M[m][1]) / 2, text: "A" + (m + 1) }, svg);
+      for (var j = 0; j < 3; j++) { var i = m * 3 + j, p = L(i), pr = (s.pruned || []).indexOf(i) >= 0; AAI.svg("line", { x1: M[m][0], y1: M[m][1] + 14, x2: p[0], y2: p[1] - 14, class: "edge" + (pr ? " pruned" : "") }, svg); }
+    }
+    function tri(c, up, cls, val) { var x = c[0], y = c[1]; AAI.svg("polygon", { points: up ? (x - 18) + "," + (y + 14) + " " + (x + 18) + "," + (y + 14) + " " + x + "," + (y - 16) : (x - 18) + "," + (y - 14) + " " + (x + 18) + "," + (y - 14) + " " + x + "," + (y + 16), class: cls }, svg); if (val !== null && val !== undefined) AAI.svg("text", { x: x, y: y + (up ? 9 : -2), "text-anchor": "middle", class: cls.indexOf("current") >= 0 ? "on-accent" : "ink", text: val, style: "font-weight:700" }, svg); }
+    tri(R, true, "node" + (s.focus === "root" ? " current" : ""), s.root !== undefined && s.root !== -Infinity ? s.root : "");
+    AAI.svg("text", { x: R[0] + 26, y: R[1] + 4, text: "MAX" }, svg);
+    for (m = 0; m < 3; m++) tri(M[m], false, "node" + (s.focus === "m" + m ? " current" : (s.mins[m] !== null ? " visited" : "")), s.mins[m] !== null ? s.mins[m] : "");
+    AAI.svg("text", { x: M[2][0] + 26, y: M[2][1] + 4, text: "MIN" }, svg);
+    for (var i2 = 0; i2 < 9; i2++) { var p2 = L(i2), pr2 = (s.pruned || []).indexOf(i2) >= 0, sn = (s.seen || []).indexOf(i2) >= 0;
+      AAI.svg("rect", { x: p2[0] - 16, y: p2[1] - 14, width: 32, height: 28, rx: 5, class: "node" + (s.focus === "l" + i2 ? " current" : sn ? " visited" : "") , style: pr2 ? "opacity:.35" : "" }, svg);
+      AAI.svg("text", { x: p2[0], y: p2[1] + 5, "text-anchor": "middle", class: s.focus === "l" + i2 ? "on-accent" : "ink", text: leaves[i2] }, svg);
+      if (pr2) AAI.svg("text", { x: p2[0], y: p2[1] + 32, "text-anchor": "middle", class: "no", text: "✕ pruned", style: "fill:var(--bad)" }, svg);
+    }
+    if (k > 0 && s.a !== undefined) AAI.svg("text", { x: 10, y: 20, class: "ink", text: "α = " + AAI.fmt(s.a, 0) + "   β = " + AAI.fmt(s.b, 0) }, svg);
+    AAI.live(W, k === 0 ? "Press <b>Step</b> to start at the root with α = −∞, β = +∞. Leaves are explored left to right." : ev[k - 1].msg);
+    AAI.$("#ab-step").disabled = k >= ev.length;
+  }
+  function reset() { compute(); k = 0; draw(); }
+  AAI.$("#ab-step").addEventListener("click", function () { k = Math.min(k + 1, ev.length); draw(); });
+  AAI.$("#ab-run").addEventListener("click", function () { k = ev.length; draw(); });
+  AAI.$("#ab-reset").addEventListener("click", reset);
+  reset();
+});
+</script>
+<h3>Properties of alpha-beta</h3>
+<ul>
+  <li>Pruning <b>does not affect the final result</b>.</li>
+  <li>Good move ordering makes pruning more effective. With perfect ordering, time = O(b<sup>m/2</sup>), which <b>doubles the depth</b> you can search in the same time.</li>
+  <li>It's an example of <i>metareasoning</i>: reasoning about which computations are worth doing.</li>
+  <li>Even so, 35<sup>50</sup> is still impossible for chess.</li>
+</ul>
+<div class="mcq" data-answer="3"><p class="q">In the lecture example, what does pruning change about MAX's decision?</p>
+<ol><li>The root value becomes 2</li><li>MAX chooses A2 instead of A1</li><li>The pruned leaves are treated as 0</li><li>Nothing. Same value (3) and same move (A1), with less work</li></ol>
+<p class="mcq-explain">Alpha-beta returns exactly the minimax value. It only avoids evaluating leaves that can't change it.</p></div>
+<div class="callout recap"><b>Recap</b><p>α = MAX's best guarantee so far, β = MIN's best guarantee so far. Stop exploring a node once its value can't land between them. Same answer, often half the exponent.</p></div>
+
+<h2 id="cutoff">5. Real games: cut off the search and estimate</h2>
+<p>We can't reach the leaves in chess, so we:</p>
+<ul><li>replace TERMINAL-TEST with a <b>CUTOFF-TEST</b> (e.g. a depth limit), and</li><li>replace UTILITY with <b>EVAL</b>, an <b>evaluation function</b> that estimates how good a position is.</li></ul>
+<p>Lecture arithmetic: with 100 seconds per move at 10<sup>4</sup> nodes/second you can look at 10<sup>6</sup> nodes ≈ 35<sup>8/2</sup>, so alpha-beta reaches depth 8, which makes a “pretty good chess program”.</p>
+<p>For chess, Eval is typically a <b>linear weighted sum of features</b>: Eval(s) = w<sub>1</sub>f<sub>1</sub>(s) + w<sub>2</sub>f<sub>2</sub>(s) + … + w<sub>n</sub>f<sub>n</sub>(s), e.g. w<sub>1</sub> = 9 with f<sub>1</sub>(s) = (white queens) − (black queens).</p>
+<figure class="widget" id="w-eval">
+  <figcaption class="w-title">Build a chess evaluation function</figcaption>
+  <div class="tablewrap"><table id="ev-t"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> this uses the classic material weights (queen 9, rook 5, bishop/knight 3, pawn 1). It's fast but blind to position: a trapped queen still counts 9. Real programs add features (mobility, king safety, pawn structure) and can <i>learn</i> the weights. Samuel did this for checkers in the 1950s, and TD-Gammon for backgammon.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-eval"), t = AAI.$("#ev-t");
+  var P = [["Queens", 9, 1, 1], ["Rooks", 5, 2, 2], ["Bishops + knights", 3, 4, 3], ["Pawns", 1, 8, 7]], ins = [];
+  t.appendChild(AAI.el("tr", {}, ["Feature fᵢ = white − black", "Weight wᵢ", "White", "Black", "wᵢ·fᵢ"].map(function (h) { return AAI.el("th", { text: h }); })));
+  P.forEach(function (p, i) {
+    var w = AAI.el("input", { type: "number", value: p[1], step: "0.5", style: "width:60px", "aria-label": p[0] + " weight" });
+    var a = AAI.el("input", { type: "number", min: 0, max: 9, value: p[2], style: "width:56px", "aria-label": "White " + p[0] });
+    var b = AAI.el("input", { type: "number", min: 0, max: 9, value: p[3], style: "width:56px", "aria-label": "Black " + p[0] });
+    var out = AAI.el("td", { class: "num" }); ins.push([w, a, b, out]);
+    [w, a, b].forEach(function (x) { x.addEventListener("input", calc); });
+    t.appendChild(AAI.el("tr", {}, [AAI.el("td", { text: p[0] }), AAI.el("td", {}, [w]), AAI.el("td", {}, [a]), AAI.el("td", {}, [b]), out]));
+  });
+  function calc() { var s = 0; ins.forEach(function (r) { var v = (+r[0].value) * ((+r[1].value) - (+r[2].value)); r[3].textContent = AAI.fmt(v, 1); s += v; }); AAI.live(W, "Eval(s) = <b>" + AAI.fmt(s, 1) + "</b> → " + (s > 0.5 ? "White is better" : s < -0.5 ? "Black is better" : "roughly level") + " (positive favours White/MAX)."); }
+  calc();
+});
+</script>
+<h3>Deterministic games in practice</h3>
+<ul>
+  <li><b>Checkers</b>: Chinook ended Marion Tinsley's 40-year reign in 1994, using an endgame database of perfect play for every position with ≤ 8 pieces (443,748,401,247 positions).</li>
+  <li><b>Chess</b>: Deep Blue beat Garry Kasparov in a six-game match in 1997, searching 200 million positions per second with a sophisticated evaluation, extending some lines to 40 ply.</li>
+  <li><b>Othello</b>: human champions refuse to play computers, which are too good.</li>
+  <li><b>Go</b>: b &gt; 300, so programs relied on pattern knowledge until deep learning (AlphaGo) changed the game. Before 2017, champions wouldn't play computers because they were too <i>bad</i>.</li>
+</ul>
+<div class="callout recap"><b>Recap</b><p>Real programs cut search off at a depth limit and use an evaluation function (a weighted sum of features) in place of the true utility. Deeper search + better Eval = stronger play.</p></div>
+
+<h2 id="chance">6. Games of chance: expectiminimax</h2>
+<p>Dice or shuffled cards add <b>chance nodes</b> to the tree. MAX can't know the dice roll, so a chance node's value is the <b>expected (probability-weighted average)</b> value of its children. Expectiminimax is minimax plus that one extra rule:</p>
+<pre><code>if MAX node:    return the highest value of its successors
+if MIN node:    return the lowest value of its successors
+if chance node: return Σ P(outcome) × value(outcome)</code></pre>
+<figure class="widget" id="w-exp">
+  <figcaption class="w-title">Expectiminimax: the lecture's dice example</figcaption>
+  <div class="controls">
+    <label>P(left outcome) under move A1 <input type="range" id="ex-p1" min="0" max="1" step="0.05" value="0.5"> <span id="ex-p1v"></span></label>
+    <label>P(left outcome) under move A2 <input type="range" id="ex-p2" min="0" max="1" step="0.05" value="0.5"> <span id="ex-p2v"></span></label>
+  </div>
+  <svg class="viz" id="ex-svg" viewBox="0 0 640 250" role="img" aria-label="Expectiminimax tree: MAX root, two chance nodes, four MIN nodes, eight leaves"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> at 0.5/0.5 the chance nodes are worth 3 and −1, so MAX picks A1 (value 3), as on the slide. Make A2's good outcome likely (slide its P(left) towards 1) and the decision flips to A2. Because averaging uses the actual numbers, the <i>scale</i> of the leaf values matters here, unlike plain minimax where only their order matters.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-exp"), svg = AAI.$("#ex-svg"), leaves = [[2, 4], [7, 4], [6, 0], [5, -2]];
+  function draw() {
+    var p1 = +AAI.$("#ex-p1").value, p2 = +AAI.$("#ex-p2").value; AAI.$("#ex-p1v").textContent = p1.toFixed(2); AAI.$("#ex-p2v").textContent = p2.toFixed(2);
+    var mins = leaves.map(function (l) { return Math.min(l[0], l[1]); });
+    var c1 = p1 * mins[0] + (1 - p1) * mins[1], c2 = p2 * mins[2] + (1 - p2) * mins[3], root = Math.max(c1, c2);
+    AAI.clear(svg);
+    var R = [320, 28], C = [[170, 95], [470, 95]], M = [[95, 160], [245, 160], [395, 160], [545, 160]], probs = [p1, 1 - p1, p2, 1 - p2];
+    C.forEach(function (c, i) { AAI.svg("line", { x1: R[0], y1: R[1] + 14, x2: c[0], y2: c[1] - 16, class: "edge" + ((i === 0 ? c1 >= c2 : c2 > c1) ? " hot" : "") }, svg); AAI.svg("text", { x: (R[0] + c[0]) / 2 + (i ? 8 : -26), y: (R[1] + c[1]) / 2, text: "A" + (i + 1) }, svg); });
+    M.forEach(function (m, i) { var c = C[Math.floor(i / 2)]; AAI.svg("line", { x1: c[0], y1: c[1] + 16, x2: m[0], y2: m[1] - 14, class: "edge" }, svg); AAI.svg("text", { x: (c[0] + m[0]) / 2 + (i % 2 ? 6 : -34), y: (c[1] + m[1]) / 2 + 4, text: "p=" + probs[i].toFixed(2) }, svg);
+      leaves[i].forEach(function (v, j) { var x = m[0] + (j ? 26 : -26); AAI.svg("line", { x1: m[0], y1: m[1] + 14, x2: x, y2: 214, class: "edge" }, svg); AAI.svg("rect", { x: x - 14, y: 214, width: 28, height: 24, rx: 4, class: "node" }, svg); AAI.svg("text", { x: x, y: 231, "text-anchor": "middle", class: "ink", text: v }, svg); });
+      AAI.svg("polygon", { points: (m[0] - 18) + "," + (m[1] - 14) + " " + (m[0] + 18) + "," + (m[1] - 14) + " " + m[0] + "," + (m[1] + 16), class: "node visited" }, svg); AAI.svg("text", { x: m[0], y: m[1] - 1, "text-anchor": "middle", class: "ink", text: mins[i] }, svg); });
+    [c1, c2].forEach(function (v, i) { AAI.svg("circle", { cx: C[i][0], cy: C[i][1], r: 17, class: "node frontier" }, svg); AAI.svg("text", { x: C[i][0], y: C[i][1] + 4, "text-anchor": "middle", class: "ink", text: AAI.fmt(v, 2) }, svg); });
+    AAI.svg("polygon", { points: (R[0] - 18) + "," + (R[1] + 14) + " " + (R[0] + 18) + "," + (R[1] + 14) + " " + R[0] + "," + (R[1] - 16), class: "node current" }, svg); AAI.svg("text", { x: R[0], y: R[1] + 9, "text-anchor": "middle", class: "on-accent", text: AAI.fmt(root, 2) }, svg);
+    AAI.svg("text", { x: 10, y: 28, text: "MAX" }, svg); AAI.svg("text", { x: 10, y: 99, text: "CHANCE" }, svg); AAI.svg("text", { x: 10, y: 164, text: "MIN" }, svg);
+    AAI.live(W, "Chance node A1 = " + p1.toFixed(2) + "×" + mins[0] + " + " + (1 - p1).toFixed(2) + "×" + mins[1] + " = <b>" + AAI.fmt(c1, 2) + "</b>; A2 = " + p2.toFixed(2) + "×" + mins[2] + " + " + (1 - p2).toFixed(2) + "×(" + mins[3] + ") = <b>" + AAI.fmt(c2, 2) + "</b>. MAX chooses <b>" + (c1 >= c2 ? "A1" : "A2") + "</b>.");
+  }
+  AAI.$("#ex-p1").addEventListener("input", draw); AAI.$("#ex-p2").addEventListener("input", draw); draw();
+});
+</script>
+
+<h2 id="imperfect">7. Imperfect information</h2>
+<p>In card games the opponent's cards are hidden. You can usually calculate a probability for each possible deal, so it's like <b>one big dice roll at the start</b>. Idea: compute the minimax value of each action in each possible deal, then choose the action with the <b>highest expected value over all deals</b>. Bridge programs approximate this by generating ~100 deals consistent with the bidding and picking the action that wins the most tricks on average.</p>
+<p>Successes: QUACKLE beat a former world Scrabble champion; <b>Libratus</b> beat four top poker pros at no-limit Texas hold'em over 20 days, and <b>Pluribus</b> beat five players at once; TD-Gammon reached world-champion level in backgammon with depth-2 search and a very good Eval; DeepMind's <b>AlphaStar</b> (deep learning + reinforcement learning) beat expert StarCraft II players 10–1 in 2019.</p>
+<div class="callout warn"><b>Caveat</b><p>Averaging over deals assumes you'll know the cards later, which isn't quite right. Optimal decisions depend on the <b>information state</b> (what you know), not the real state. That's why each game needs carefully designed techniques.</p></div>
+<div class="callout recap"><b>Summary</b><ul>
+<li>Perfection is unattainable, so you must approximate (cut-offs, evaluation functions).</li>
+<li>It pays to think about what to think about (alpha-beta, move ordering).</li>
+<li>Uncertainty constrains how values are assigned to states (expectiminimax).</li>
+<li>Optimal decisions depend on the information state, not the real state.</li>
+<li>“Games are to AI as grand prix racing is to automobile design.”</li></ul></div>
+</main>
+</body>
+</html>

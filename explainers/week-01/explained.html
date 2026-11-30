@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 1 · Introduction to AI — explained simply</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="1" data-kind="explained">
+<main class="content">
+<p class="tag">Week 1 · Lecture 1 · Dr Artie Basukoski</p>
+<h1>Introduction to AI, explained simply</h1>
+<p class="lede">What “AI” actually means, where it came from, what the field is made of, and why people disagree about where it is going. No background needed.</p>
+<p class="small muted">Source: <code>weeks/week-01-intro-to-ai/lecture/Lecture-01-Introduction-to-AI.pdf</code>. Set text: Russell &amp; Norvig, <i>Artificial Intelligence: A Modern Approach</i>, chapter 1.</p>
+
+<div class="callout analogy"><b>The analogy we'll carry through this page</b>
+<p>Think of AI as <b>teaching an apprentice</b>. You can hand the apprentice a <i>rule book</i> (that's the old, <b>symbolic</b> style of AI), or you can let them <i>watch thousands of examples</i> and work out the patterns themselves (the <b>stochastic / statistical</b> style that powers today's systems). Most of this module is about the different ways of training and judging that apprentice.</p></div>
+
+<h2 id="module">1. How the module works</h2>
+<p>The aim is to give you the knowledge and practical skills to <b>use and evaluate</b> AI techniques across a range of problems: understand the core ideas, implement them, judge <i>when</i> each one is appropriate, and know where they came from.</p>
+<div class="tablewrap"><table>
+<tr><th>Assessment</th><th class="num">Weight</th><th>When</th><th>What</th></tr>
+<tr><td>Coursework</td><td class="num">50%</td><td>Wed 6 Jan, 1pm</td><td>Research, implement and evaluate an AI application (handed in as a Jupyter notebook).</td></tr>
+<tr><td>In-class test</td><td class="num">50%</td><td>Week 12, in your seminar</td><td>Multiple choice + short answer on Blackboard, 90 minutes, covering everything up to week 11. You must attend in person (or get mitigating circumstances).</td></tr>
+</table></div>
+<p class="small muted">Both components have a qualifying mark of 30 on the slide. Check Blackboard for the current details; dates can change.</p>
+<div class="tablewrap"><table>
+<tr><th>Week</th><th>Lecture topic</th><th>Week</th><th>Lecture topic</th></tr>
+<tr><td>1</td><td>Introduction &amp; history of AI</td><td>7</td><td>Machine learning</td></tr>
+<tr><td>2</td><td>Search</td><td>8</td><td>Neural networks</td></tr>
+<tr><td>3</td><td>Adversarial games</td><td>9</td><td>Computer vision / deep learning</td></tr>
+<tr><td>4</td><td>Agents &amp; environments</td><td>10</td><td>LLMs</td></tr>
+<tr><td>5</td><td>Knowledge representation &amp; planning</td><td>11</td><td>Reinforcement learning</td></tr>
+<tr><td>6</td><td>Engagement week (no lecture)</td><td>12</td><td>Revision session (and the in-class test)</td></tr>
+</table></div>
+<div class="callout wonder"><b>Why do tutorials seem to be “a week behind”?</b>
+<p>The tutorial sheet says tutorials happen <i>before</i> each week's lecture. So the week-3 tutorial practises week-2's search lecture, and so on. The tutorial pages in this hub follow the week printed on each sheet.</p></div>
+
+<h2 id="what-is-ai">2. What is artificial intelligence?</h2>
+<p>There is no single agreed definition, and that's on purpose. The lecture gives three you should know:</p>
+<ul>
+  <li><b>John McCarthy (1955)</b> coined the term: “the science and engineering of making intelligent machines”. It was deliberately open to encourage exploration. That helped the field grow, but it also invited over-promising (see the <a href="#history">Lighthill report</a>).</li>
+  <li><b>Chris Manning (Stanford)</b> defines <i>intelligence</i> as “the ability to learn and perform suitable techniques to solve problems and achieve goals, appropriate to the context, in an uncertain, ever-varying world.”</li>
+  <li><b>Tom Mitchell</b> defines <i>learning</i>: a program learns from experience <b>E</b> with respect to tasks <b>T</b> and performance measure <b>P</b> if its performance at T, as measured by P, improves with E.</li>
+</ul>
+<p>Mitchell's definition is the most useful in practice because it forces you to name three things. If you can't name all three, you haven't really defined the learning problem.</p>
+
+<figure class="widget" id="w-tep">
+  <figcaption class="w-title">Name the T, E and P</figcaption>
+  <div class="controls">
+    <label>System <select id="tep-sys">
+      <option value="spam">Spam filter</option>
+      <option value="iris">Iris species classifier</option>
+      <option value="chess">Chess-playing program</option>
+      <option value="taxi">Self-driving taxi</option>
+    </select></label>
+    <label>Experience so far <input type="range" id="tep-e" min="0" max="100" value="20" aria-describedby="tep-live"></label>
+  </div>
+  <svg class="viz" id="tep-svg" viewBox="0 0 560 200" role="img" aria-label="Illustrative learning curve: performance against experience"></svg>
+  <p class="w-live" id="tep-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the curve rises quickly then flattens. More experience helps less and less. The curve's shape is <i>illustrative</i>, not measured; the point is that “learning” means P goes up as E grows, on a fixed T.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-tep"), sel = AAI.$("#tep-sys"), sl = AAI.$("#tep-e"), svg = AAI.$("#tep-svg");
+  var D = {
+    spam: ["Label each incoming email spam / not spam", "Emails already labelled by users", "% of new emails classified correctly", 0.55, 0.98],
+    iris: ["Predict an iris flower's species from 4 measurements", "150 flowers measured and labelled by botanists", "Accuracy on flowers it has never seen", 0.33, 0.97],
+    chess: ["Win games of chess", "Games played (e.g. against itself)", "% of games won against a fixed opponent", 0.1, 0.9],
+    taxi: ["Drive passengers to destinations", "Hours of driving data and feedback", "Safety, legality, comfort, journey time", 0.2, 0.85]
+  };
+  function draw() {
+    var d = D[sel.value], e = +sl.value;
+    AAI.clear(svg);
+    var a = AAI.axes(svg, { x0: 0, x1: 100, y0: 0, y1: 1, left: 44, right: 14, top: 12, bottom: 36, width: 560, height: 200, xticks: [0, 25, 50, 75, 100], yticks: [0, 0.5, 1], xlabel: "experience E (illustrative units)", ylabel: "P" });
+    var f = function (x) { return d[3] + (d[4] - d[3]) * (1 - Math.exp(-x / 22)); };
+    var pts = []; for (var x = 0; x <= 100; x += 2) pts.push(a.x(x) + "," + a.y(f(x)));
+    AAI.svg("polyline", { points: pts.join(" "), class: "line l1" }, svg);
+    AAI.svg("circle", { cx: a.x(e), cy: a.y(f(e)), r: 7, class: "c2 dot" }, svg);
+    AAI.live(W, "<b>T</b> (task): " + d[0] + ". <b>E</b> (experience): " + d[1] + ". <b>P</b> (performance): " + d[2] + ". At E = " + e + " the illustrative score is <b>" + Math.round(100 * f(e)) + "%</b>.");
+  }
+  sel.addEventListener("change", draw); sl.addEventListener("input", draw); draw();
+});
+</script>
+<div class="callout recap"><b>Recap</b><p>AI is the science and engineering of making intelligent machines (McCarthy). A program <i>learns</i> if its performance P on task T improves with experience E (Mitchell). Always be able to name T, E and P.</p></div>
+
+<h2 id="three-families">3. Symbolic, stochastic, and LLMs</h2>
+<p>The lecture's “broad overview” splits AI into three families. Back to the apprentice:</p>
+<div class="tablewrap"><table>
+<tr><th>Family</th><th>Apprentice analogy</th><th>How it works</th><th>Example systems</th></tr>
+<tr><td><b>Symbolic</b> (“good old-fashioned AI”)</td><td>Follows a rule book written by an expert</td><td>Humans write explicit rules, logic and search procedures; the machine manipulates symbols.</td><td>Logic Theorist (1956), expert systems (1980s), chess search (Deep Blue), Prolog</td></tr>
+<tr><td><b>Stochastic</b> (statistical / probabilistic)</td><td>Learns patterns by watching many examples</td><td>Models with numbers (probabilities, weights) that are fitted to data. Answers come with uncertainty.</td><td>Spam filters, Bayesian networks, decision trees, neural networks, AlphaGo</td></tr>
+<tr><td><b>LLMs</b></td><td>Has read a huge library and predicts what comes next</td><td>A very large stochastic model (a Transformer) trained to predict the next token of text.</td><td>ChatGPT, Claude, Gemini, Llama</td></tr>
+</table></div>
+
+<figure class="widget" id="w-sym">
+  <figcaption class="w-title">Rule book vs learned scores</figcaption>
+  <div class="controls"><label>Email text <input type="text" id="sym-in" size="40" value="Claim your FREE prize now!!!"></label></div>
+  <div class="row">
+    <div style="flex:1;min-width:240px"><b>Symbolic (hand-written rules)</b><ul id="sym-rules" class="small"></ul></div>
+    <div style="flex:1;min-width:240px"><b>Stochastic (learned word scores)</b><ul id="sym-stoch" class="small"></ul></div>
+  </div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the rule system gives a hard yes/no and you can read exactly why, but it breaks on anything its author didn't foresee (try “fr33 money”). The stochastic system adds up evidence into a <i>probability</i>, so it degrades gracefully. Its scores here are made up for illustration; a real one would learn them from labelled emails (week 7–8).</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-sym"), inp = AAI.$("#sym-in");
+  var rules = [["contains the word “free”", function (t) { return /\bfree\b/i.test(t); }], ["has 3+ exclamation marks", function (t) { return (t.match(/!/g) || []).length >= 3; }], ["contains “click here”", function (t) { return /click here/i.test(t); }]];
+  var scores = { free: 1.6, fr33: 1.2, prize: 1.4, win: 1.2, winner: 1.3, claim: 0.9, now: 0.5, money: 1.0, urgent: 0.9, click: 0.8, feedback: -1.4, assignment: -1.6, lecture: -1.3, thursday: -0.6, meeting: -0.9, hi: -0.4 };
+  function run() {
+    var t = inp.value, fired = [];
+    var ru = AAI.clear(AAI.$("#sym-rules"));
+    rules.forEach(function (r) { var f = r[1](t); if (f) fired.push(r[0]); ru.appendChild(AAI.el("li", { html: (f ? "<span class='no'>FIRES</span> " : "<span class='muted'>—</span> ") + "IF " + r[0] + " THEN spam" })); });
+    var words = t.toLowerCase().match(/[a-z0-9]+/g) || [], z = -0.5 + 0.25 * (t.match(/!/g) || []).length;
+    var st = AAI.clear(AAI.$("#sym-stoch"));
+    words.forEach(function (w) { if (scores[w] !== undefined) { z += scores[w]; st.appendChild(AAI.el("li", { text: w + ": " + (scores[w] > 0 ? "+" : "") + scores[w] })); } });
+    st.appendChild(AAI.el("li", { text: "bias −0.5, each “!” +0.25" }));
+    var p = 1 / (1 + Math.exp(-z));
+    AAI.live(W, "Rules say: <b>" + (fired.length ? "SPAM" : "not spam") + "</b>" + (fired.length ? " (because it " + fired.join(" and ") + ")" : "") + ". Learned scores say: <b>" + Math.round(p * 100) + "% likely spam</b>.");
+  }
+  inp.addEventListener("input", run); run();
+});
+</script>
+<div class="callout recap"><b>Recap</b><p>Symbolic AI = explicit rules and logic written by people (transparent, brittle). Stochastic AI = numbers fitted to data, giving probabilities (flexible, needs data). LLMs are a huge stochastic model trained on text.</p></div>
+
+<h2 id="history">4. A short history: booms and winters</h2>
+<p>AI has gone through cycles of excitement and disappointment. Click an era to see what happened.</p>
+<figure class="widget" id="w-hist">
+  <figcaption class="w-title">The AI timeline</figcaption>
+  <svg class="viz" id="hist-svg" viewBox="0 0 640 210" role="img" aria-label="Timeline of AI eras from 1940 to today. Select an era for details."></svg>
+  <div class="controls" id="hist-btns"></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the “mood” line is illustrative, not data. It shows the pattern the lecture describes: big promises, then a <b>winter</b> when results don't match the hype (the expert-systems bust of 1988–93), then a comeback built on <b>probability, data and compute</b>.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-hist"), svg = AAI.$("#hist-svg"), btns = AAI.$("#hist-btns");
+  var eras = [
+    [1940, 1950, "Early days", "1943 McCulloch & Pitts model the brain as Boolean circuits. 1950 Turing publishes “Computing Machinery and Intelligence” (the Turing test).", 0.35],
+    [1950, 1970, "“Look, Ma, no hands!”", "Early programs: Samuel's checkers player, Newell & Simon's Logic Theorist, Gelernter's Geometry Engine. 1956 Dartmouth meeting adopts the name “Artificial Intelligence”. 1965 Robinson's complete algorithm for logical reasoning (resolution, see week 5).", 0.8],
+    [1970, 1988, "Knowledge-based systems", "1969–79 knowledge-based systems develop; 1980–88 the expert-systems industry booms. These were symbolic: hand-written if-then rules from human experts. (The Lighthill report, 1973, had already criticised AI's broken promises in the UK.)", 0.7],
+    [1988, 1993, "AI winter", "1988–93 the expert-systems industry busts. Rule bases were expensive to build, brittle and hard to maintain. Funding and interest dried up.", 0.15],
+    [1993, 2012, "Statistical approaches", "Probability and uncertainty come back; more technical depth; agents and learning systems. An “AI spring”.", 0.5],
+    [2012, 2026, "Deep learning & LLMs", "Big data + big compute + neural networks. Subfields partly re-unite; AI is used across industry. Generative AI and LLMs go mainstream.", 0.95]
+  ];
+  var x = AAI.scale(1940, 2026, 30, 620), y = AAI.scale(0, 1, 160, 20), sel = 5;
+  function draw() {
+    AAI.clear(svg);
+    [1940, 1960, 1980, 2000, 2020].forEach(function (t) { AAI.svg("text", { x: x(t), y: 195, "text-anchor": "middle", text: t }, svg); AAI.svg("line", { x1: x(t), x2: x(t), y1: 170, y2: 178, class: "axis" }, svg); });
+    AAI.svg("line", { x1: 30, x2: 620, y1: 170, y2: 170, class: "axis" }, svg);
+    eras.forEach(function (e, i) {
+      var r = AAI.svg("rect", { x: x(e[0]) + 1, y: 20, width: x(e[1]) - x(e[0]) - 2, height: 150, rx: 4, fill: "var(--s" + (i === 3 ? 8 : 1) + ")", opacity: i === sel ? 0.22 : 0.07, "data-click": i, style: "cursor:pointer" }, svg);
+      AAI.svg("title", { text: e[2] }, r);
+      r.addEventListener("click", function () { sel = i; draw(); });
+    });
+    var pts = []; eras.forEach(function (e) { pts.push(x((e[0] + e[1]) / 2) + "," + y(e[4])); });
+    AAI.svg("polyline", { points: pts.join(" "), class: "line l2" }, svg);
+    eras.forEach(function (e) { AAI.svg("circle", { cx: x((e[0] + e[1]) / 2), cy: y(e[4]), r: 5, class: "c2 dot" }, svg); });
+    AAI.svg("text", { x: 34, y: 14, text: "mood / funding (illustrative)" }, svg);
+    var e = eras[sel];
+    AAI.live(W, "<b>" + e[0] + "–" + e[1] + ": " + e[2] + ".</b> " + e[3]);
+    AAI.$$("button", btns).forEach(function (b, i) { b.classList.toggle("on", i === sel); b.setAttribute("aria-pressed", i === sel); });
+  }
+  eras.forEach(function (e, i) { btns.appendChild(AAI.el("button", { class: "pill", type: "button", text: e[2], onclick: function () { sel = i; draw(); } })); });
+  draw();
+});
+</script>
+<div class="mcq" data-answer="1"><p class="q">Which program was an early AI demonstration of logical reasoning? (lecture poll)</p>
+<ol><li>ELIZA</li><li>Logic Theorist</li><li>General Problem Solver</li><li>Expert systems</li></ol>
+<p class="mcq-explain">The <b>Logic Theorist</b> (Newell &amp; Simon, 1956) proved theorems from <i>Principia Mathematica</i>, and is listed in the lecture's 1950–70 era. ELIZA was a chatbot; GPS came slightly later; expert systems are a 1980s category, not one program.</p></div>
+<div class="callout recap"><b>Recap</b><p>1940s–50s foundations (Turing) → 1956 Dartmouth names the field → symbolic boom → expert systems boom then <b>AI winter</b> (1988–93) → statistical revival → since 2012 deep learning driven by data and compute.</p></div>
+
+<h2 id="field-map">5. What AI is “really” made of</h2>
+<p>The lecture lists the subfields. Each has its own techniques and typical applications. Many weeks of this module dive into one of them.</p>
+<div class="tablewrap"><table>
+<tr><th>Subfield</th><th>Techniques</th><th>Applications</th><th>In this module</th></tr>
+<tr><td>Problem solving &amp; search</td><td>Uninformed/informed search, adversarial search, constraint satisfaction</td><td>Path-finding, game playing, optimisation</td><td>Weeks 2–3</td></tr>
+<tr><td>Knowledge representation &amp; reasoning</td><td>Logic, ontologies, semantic networks, probabilistic reasoning</td><td>Expert systems, NL understanding, decision support</td><td>Week 5</td></tr>
+<tr><td>Machine learning</td><td>Supervised, unsupervised, reinforcement learning, neural networks</td><td>Classification, regression, pattern recognition, prediction</td><td>Weeks 7–8</td></tr>
+<tr><td>Natural language processing</td><td>Parsing, translation, speech recognition, sentiment analysis</td><td>Chatbots, assistants, language modelling</td><td>Week 10</td></tr>
+<tr><td>Robotics &amp; perception</td><td>Computer vision, motion planning, sensor integration, control</td><td>Autonomous vehicles, industrial robots</td><td>Week 9</td></tr>
+<tr><td>Planning &amp; decision making</td><td>Classical/hierarchical planning, MDPs, game theory</td><td>Scheduling, logistics, strategy</td><td>Weeks 4–5, 11</td></tr>
+<tr><td>Uncertainty &amp; probabilistic models</td><td>Bayesian networks, Markov models, decision theory</td><td>Diagnostics, risk, predictive maintenance</td><td>Throughout</td></tr>
+<tr><td>AI ethics &amp; safety</td><td>Fairness, transparency, accountability</td><td>Responsible deployment, regulation</td><td>Weeks 1, 4, 10</td></tr>
+<tr><td>AI philosophy &amp; future</td><td>Strong vs weak AI, AGI</td><td>Long-term challenges</td><td>Week 1</td></tr>
+</table></div>
+
+<figure class="widget" id="w-map">
+  <figcaption class="w-title">Which subfield is this?</figcaption>
+  <p id="map-q" class="ink" style="font-weight:600"></p>
+  <div class="controls" id="map-opts"></div>
+  <div class="controls"><button class="btn ghost" type="button" id="map-next">Next application →</button> <span id="map-score" class="small muted"></span></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> real systems mix subfields. A self-driving car needs perception <i>and</i> planning <i>and</i> learning. The “best” answer is the subfield doing the main work.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-map");
+  var subs = ["Search", "Knowledge & reasoning", "Machine learning", "NLP", "Robotics & perception", "Planning", "Uncertainty", "Ethics & safety"];
+  var items = [
+    ["Finding the shortest driving route between two cities", 0, "A classic search problem: states are places, actions are roads (A*, week 2)."],
+    ["A medical expert system of if-then rules written by doctors", 1, "Hand-written rules + logical inference = knowledge representation and reasoning (week 5)."],
+    ["Predicting house prices from past sales", 2, "Supervised learning, specifically regression (week 7)."],
+    ["Translating English to Spanish", 3, "Machine translation is NLP; today it's done with Transformers (week 10)."],
+    ["Spotting tumours in X-ray images", 4, "Computer vision (perception), usually with CNNs (week 9)."],
+    ["Scheduling deliveries for 200 vans", 5, "Planning and scheduling / logistics."],
+    ["Estimating the chance a machine part fails next month", 6, "Probabilistic models for predictive maintenance."],
+    ["Checking a hiring model doesn't favour men", 7, "Bias and fairness (the lecture's example of historic data favouring men)."],
+    ["Grouping customers by buying behaviour without labels", 2, "Unsupervised learning: clustering, e.g. k-means (week 7)."],
+    ["A chess program choosing its next move", 0, "Adversarial search: minimax with alpha-beta pruning (week 3)."]
+  ];
+  var i = 0, right = 0, tried = 0, answered = false;
+  function show() {
+    answered = false; var it = items[i];
+    AAI.$("#map-q").textContent = (i + 1) + "/" + items.length + ": " + it[0];
+    var box = AAI.clear(AAI.$("#map-opts"));
+    subs.forEach(function (s, k) {
+      box.appendChild(AAI.el("button", { class: "pill", type: "button", text: s, onclick: function (ev) {
+        if (answered) return; answered = true; tried++;
+        if (k === it[1]) { right++; ev.target.classList.add("on"); AAI.live(W, "<span class='ok'>Yes.</span> " + it[2]); }
+        else AAI.live(W, "<span class='no'>Not quite.</span> Best answer: <b>" + subs[it[1]] + "</b>. " + it[2]);
+        AAI.$("#map-score").textContent = right + " / " + tried + " correct";
+      } }));
+    });
+    AAI.live(W, "Pick the subfield doing the main work.");
+  }
+  AAI.$("#map-next").addEventListener("click", function () { i = (i + 1) % items.length; show(); });
+  show();
+});
+</script>
+<div class="callout recap"><b>Recap</b><p>AI is a family of subfields (search, reasoning, learning, language, perception, planning, uncertainty, ethics), not just chatbots. The tutorial asks: “Are LLMs all there is to AI?” Your answer should be <b>no</b>, and this table is why.</p></div>
+
+<h2 id="now">6. Recent developments and what's driving them</h2>
+<ul>
+  <li><b>LLMs</b> (ChatGPT, Gemini, Claude, Llama, Perplexity, open-source models): now multimodal, able to see, hear and interact.</li>
+  <li><b>Natural language → code</b>: Copilot, Cursor, Claude Code, Codex. Used to make developers more productive, not to replace them outright. (“Is software development just about code?”)</li>
+  <li><b>Natural language → art and video</b>: DALL·E, Stable Diffusion (open source), Google DeepMind's Veo.</li>
+  <li><b>Games</b>: AlphaZero (chess, Go), superhuman play on 57 Atari games, StarCraft II.</li>
+  <li><b>Robotics</b>: humanoid robots such as Unitree's G1.</li>
+  <li><b>Companies to watch</b>: OpenAI, Anthropic, Hugging Face, Google DeepMind (Brain + DeepMind merged in April 2023), Tesla/xAI, Microsoft, Meta, Amazon, IBM.</li>
+</ul>
+<div class="callout wonder"><b>So why now?</b><p>The lecture's answer: most of the success comes from <b>more computing power</b> and <b>“big data”</b>. Many of the techniques have existed for decades (the perceptron dates from 1958, backpropagation from 1986). Cheap GPUs and huge datasets finally made them work at scale.</p></div>
+<p><b>AI in industry</b>: healthcare (vision for diagnosis), services (chatbots, bookings), energy (monitoring, demand prediction), finance (fraud detection, algorithmic trading), life sciences (drug discovery, disease spread), telecoms (network optimisation, predictive maintenance), and increasingly <b>agentic AI</b> (week 4).</p>
+
+<h2 id="hype">7. Golden age or another winter?</h2>
+<p>The lecture asks you to weigh both sides:</p>
+<div class="row">
+<div style="flex:1;min-width:260px" class="callout warn"><b>Reasons for caution</b><ul>
+<li>Lots of hype; AI is “always the next big thing” (e.g. repeated “self-driving next year” promises).</li>
+<li>Money and marketing vs scientific reality (Gartner-style trillion-dollar forecasts).</li>
+<li>Should we call it “computational intelligence” to tone down the hype?</li></ul></div>
+<div style="flex:1;min-width:260px" class="callout recap"><b>Reasons it's different this time</b><ul>
+<li>Results on real, non-toy problems (protein folding, translation, code, vision).</li>
+<li>Wide adoption across industries and households.</li>
+<li>Computing and data keep growing.</li></ul></div>
+</div>
+<h3>Concerns and benefits</h3>
+<div class="tablewrap"><table>
+<tr><th>Concerns (lecture)</th><th>Benefits (lecture)</th></tr>
+<tr><td>Who is responsible when AI is mainstream? (ethics/legal)</td><td>Greater insight into complex problems</td></tr>
+<tr><td>Jobs, including creative jobs</td><td>Doing jobs humans can't; 24/7 efficiency and productivity</td></tr>
+<tr><td>The singularity (Hinton, Musk, Kurzweil have all weighed in)</td><td>Copy/paste knowledge: skills transfer instantly, humans need years</td></tr>
+<tr><td>Consciousness? Is general AI possible? Will it take over?</td><td>“Bicycles for the mind”: aiding engineering and creativity</td></tr>
+<tr><td>Bias in data (e.g. hiring models favouring men from historic data)</td><td>Fewer humans in danger (e.g. autonomous systems in war, itself contested)</td></tr>
+</table></div>
+<div class="callout recap"><b>Recap</b><p>Be able to argue both sides: rapid real progress driven by data and compute versus hype, unclear responsibility, bias and job worries. The tutorial wants <i>your</i> view, backed by reasons.</p></div>
+
+<h2 id="next">8. Follow-up</h2>
+<ul>
+  <li>Read chapter 1 of Russell &amp; Norvig.</li>
+  <li>Revise your first-year Python. Week 2's tutorial covers Jupyter notebooks and Python, and the coursework is handed in as a notebook.</li>
+  <li>Sample code for the book: <code>github.com/aimacode</code>.</li>
+</ul>
+</main>
+</body>
+</html>

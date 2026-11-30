@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 9 · Deep learning &amp; CNN tutorial — Q&amp;A</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="9" data-kind="tutorial">
+<main class="content">
+<p class="tag">Week 9 · Tutorial: Deep Learning and CNNs</p>
+<h1>CNN tutorial: questions &amp; answers</h1>
+<p class="lede">Definitions, a convolution and two poolings by hand, then the notebook: a small CNN on CIFAR-10.</p>
+<p class="small muted">Sheet: <code>weeks/week-09-deep-learning-computer-vision/tutorial/Tutorial-09-CNN.pdf</code>; notebook <code>Tutorial_CNN.ipynb</code> (its title says “week 10”). Check Q2–Q3 with the convolution and pooling widgets on <a href="explained.html">Week 9 explained</a>, but do them by hand first.</p>
+<span class="qa-intro-end"></span>
+
+<h2 id="hand">Part 1: By hand</h2>
+<article class="qa" id="q1">
+  <h3>Q1. Definitions</h3>
+  <p>Deep learning, classification, features, filters, convolution, CNN, convolution layer, pooling layer, ReLU, computer vision.</p>
+  <div class="qa-a"><ul>
+    <li><b>Deep learning</b>: machine learning with neural networks of many layers that learn their own feature representations from raw data, end to end.</li>
+    <li><b>Classification</b>: predicting which category an input belongs to (e.g. airplane vs cat), usually as class probabilities.</li>
+    <li><b>Features</b>: measurable properties or patterns in the data that help distinguish classes. In images: edges, corners, textures, object parts.</li>
+    <li><b>Filter (kernel)</b>: a small matrix of weights (e.g. 3 × 3) describing a local pattern; in a CNN its values are learned.</li>
+    <li><b>Convolution</b>: sliding a filter over an image, multiplying element-wise with each patch and summing, to produce a feature map of where the pattern appears.</li>
+    <li><b>CNN</b>: a neural network built from convolution layers (local receptive fields, shared weights), activations and pooling, usually ending in dense layers that classify.</li>
+    <li><b>Convolution layer</b>: a layer of K learned filters (each spanning all input channels, plus a bias) that outputs K feature maps.</li>
+    <li><b>Pooling layer</b>: downsamples each feature map by summarising small regions (max or average), with no learned weights. It reduces size and computation and adds tolerance to small shifts.</li>
+    <li><b>ReLU</b>: max(0, x), applied element-wise after convolutions; adds non-linearity, cheap, doesn't saturate for positive values.</li>
+    <li><b>Computer vision</b>: the field of getting computers to interpret images and video: classification, localisation, detection, segmentation.</li>
+  </ul></div>
+</article>
+
+<article class="qa" id="q2">
+  <h3>Q2. Calculate the convolution (3 × 3 kernel, stride 1)</h3>
+<pre><code>Image:            Kernel:
+1 1 1 0 0         1 0 1
+0 1 1 1 0         0 1 0
+0 0 1 1 1         1 0 1
+0 0 1 1 0
+0 1 1 0 0         First feature-map value is given: 4</code></pre>
+  <div class="qa-hint">The kernel picks the four corners and the centre of each 3 × 3 patch. Output size = (5 − 3)/1 + 1 = 3, so you need a 3 × 3 feature map.</div>
+  <div class="qa-a">
+<pre><code>4 3 4
+2 4 3
+2 3 4</code></pre>
+    <p>The kernel's 1s are at the corners and centre, so each value = top-left + top-right + centre + bottom-left + bottom-right of the patch. E.g. top-middle patch (rows 1–3, cols 2–4): 1 + 0 + 1 + 0 + 1 = 3. Bottom-left patch (rows 3–5, cols 1–3): 0 + 1 + 0 + 0 + 1 = 2. (Verified by computation.)</p>
+  </div>
+</article>
+
+<article class="qa" id="q3a">
+  <h3>Q3a. 2 × 2 max pooling, stride 2</h3>
+<pre><code> 29  15 |  28 184
+  0 100 |  70  38
+ -------+--------
+ 12  12 |   7   2
+ 12  12 |  45   6</code></pre>
+  <div class="qa-a"><pre><code>100 184
+ 12  45</code></pre><p>Each 2 × 2 block keeps its maximum: max(29, 15, 0, 100) = 100; max(28, 184, 70, 38) = 184; max(12, 12, 12, 12) = 12; max(7, 2, 45, 6) = 45.</p></div>
+</article>
+<article class="qa" id="q3b">
+  <h3>Q3b. 2 × 2 average pooling, stride 2</h3>
+  <div class="qa-a"><pre><code>36  80
+12  15</code></pre><p>(29 + 15 + 0 + 100)/4 = 144/4 = 36; (28 + 184 + 70 + 38)/4 = 320/4 = 80; 48/4 = 12; (7 + 2 + 45 + 6)/4 = 60/4 = 15. (The lecture slide has 31 in the top-left, giving 36.5. The tutorial uses 29.)</p></div>
+</article>
+
+<h2 id="nb">Part 2: Notebook · CNN on CIFAR-10</h2>
+<article class="qa" id="n1">
+  <h3>Q1. Know your data: balanced or imbalanced?</h3>
+  <div class="qa-a"><p><b>Balanced.</b> 50,000 training images, <b>5,000 per class</b> for all 10 classes (airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck); 10,000 test images (1,000 per class). Each is 32 × 32 × 3 (colour), and the notebook normalises pixels to [0, 1] by dividing by 255.</p></div>
+</article>
+<article class="qa" id="n2">
+  <h3>Q2. Trainable parameters in the first convolutional layer?</h3>
+  <p><code>Conv2D(16, kernel_size=(3, 3), input_shape=(32, 32, 3))</code></p>
+  <div class="qa-hint">Each filter spans all 3 input channels and has one bias.</div>
+  <div class="qa-a"><p>16 filters × (3 × 3 × 3 weights + 1 bias) = 16 × 28 = <b>448</b>. Output shape 30 × 30 × 16.</p></div>
+</article>
+<article class="qa" id="n3">
+  <h3>Q3. Trainable parameters in the pooling layers? Why?</h3>
+  <div class="qa-a"><p><b>Zero.</b> Max and average pooling are fixed operations (take the max or the mean of each window), so there's nothing to learn. They only change the spatial size (e.g. 30 × 30 × 16 → 15 × 15 × 16).</p></div>
+</article>
+<article class="qa" id="n3b">
+  <h3>Extra: trace the shapes and total parameters through the whole model</h3>
+  <div class="qa-a"><div class="tablewrap"><table class="small">
+    <tr><th>Layer</th><th>Output shape</th><th class="num">Params</th></tr>
+    <tr><td>Conv2D(16, 3×3) + ReLU</td><td>30 × 30 × 16</td><td class="num">448</td></tr>
+    <tr><td>MaxPooling 2×2</td><td>15 × 15 × 16</td><td class="num">0</td></tr>
+    <tr><td>Conv2D(32, 3×3) + ReLU</td><td>13 × 13 × 32</td><td class="num">32 × (3·3·16 + 1) = 4,640</td></tr>
+    <tr><td>MaxPooling 2×2</td><td>6 × 6 × 32</td><td class="num">0</td></tr>
+    <tr><td>Conv2D(64, 3×3) + ReLU</td><td>4 × 4 × 64</td><td class="num">64 × (3·3·32 + 1) = 18,496</td></tr>
+    <tr><td>AveragePooling 2×2</td><td>2 × 2 × 64</td><td class="num">0</td></tr>
+    <tr><td>Flatten</td><td>256</td><td class="num">0</td></tr>
+    <tr><td>Dense(10)</td><td>10</td><td class="num">256 × 10 + 10 = 2,570</td></tr>
+    <tr><th>Total</th><td></td><th class="num">26,154</th></tr>
+  </table></div><p>Far fewer than week 8's dense Fashion-MNIST net (101,770) despite colour images, thanks to weight sharing.</p></div>
+</article>
+<article class="qa" id="n4">
+  <h3>Q4. How many airplane images were predicted correctly?</h3>
+  <div class="qa-a"><p>Read the top-left cell of the confusion matrix (row “airplane”, column “airplane”): the diagonal is the correct predictions, out of 1,000 airplane test images. The exact number depends on your run. With this small model after 15 epochs (test accuracy typically around 65–70%), several hundred out of 1,000 is normal. Airplanes are most often confused with ships and birds (blue backgrounds: sky or sea).</p></div>
+</article>
+<article class="qa" id="n5">
+  <h3>Q5. How many cat images were predicted as frogs?</h3>
+  <div class="qa-a"><p>Row “cat” (true label), column “frog” (prediction). Rows are the true label and columns the prediction (axes labelled “Label” and “Prediction” in the notebook's plot). The value is run-dependent; typically a few dozen. Don't confuse it with row frog / column cat, which counts frogs predicted as cats.</p></div>
+</article>
+<article class="qa" id="n6">
+  <h3>Q6. Which two classes get confused most? Why?</h3>
+  <div class="qa-a"><p>Almost always <b>cat and dog</b> (the largest off-diagonal cells: cats predicted as dogs and vice versa). At 32 × 32 pixels they share fur texture, colours, body shape and poses, and the distinguishing details (face shape, ears) are only a few pixels. Other common pairs: automobile ↔ truck and airplane ↔ ship (similar backgrounds). Improving it needs more capacity or data augmentation, or deeper architectures like ResNet.</p></div>
+</article>
+<article class="qa" id="n7">
+  <h3>Optional challenge: ResNet50</h3>
+  <div class="qa-a"><p>Expect far longer training (the notebook warns ~20 min per epoch on CPU; use a Colab GPU). Two things to check if you try it: (1) as written, <code>include_top=False</code> leaves the network with <b>no 10-class output layer</b>, so add a head, e.g. <code>GlobalAveragePooling2D()</code> then <code>Dense(10)</code>, or set <code>include_top=True</code>; (2) with <code>weights=None</code> it trains from scratch, and a 50-layer net on 32 × 32 images may not beat the small CNN in only 10 epochs. Pretrained weights (transfer learning, week 10) usually help far more.</p></div>
+</article>
+</main>
+</body>
+</html>

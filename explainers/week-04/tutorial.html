@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 4 · Tutorials — Adversarial Games &amp; Intelligent Agents Q&amp;A</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="4" data-kind="tutorial">
+<main class="content">
+<p class="tag">Week 4 · Two tutorial sheets</p>
+<h1>Week 4 tutorials: questions &amp; answers</h1>
+<p class="lede">Part A practises last week's adversarial games lecture (minimax, alpha-beta). Part B is the Intelligent Agents sheet (chatbot vs copilot vs agent, harness design, PEAS, briefing, risk) plus the vacuum-world coding task.</p>
+<p class="small muted">Sheets: <code>weeks/week-04-agents-and-environments/tutorial/Tutorial-04-Adversarial-Games.docx</code> and <code>Tutorial-04-Intelligent-Agents.docx</code>; notebook <code>Agents.ipynb</code>. Lecture help: <a href="../week-03/explained.html">Week 3 explained</a> (alpha-beta widget has a “Tutorial tree” button) and <a href="explained.html">Week 4 explained</a>.</p>
+<span class="qa-intro-end"></span>
+
+<h2 id="part-a">Part A: Adversarial games</h2>
+
+<article class="qa" id="a1">
+  <h3>A1. Definitions</h3>
+  <p>Define: zero-sum game, game tree, pruning, terminal state, strategy, minimax value, utility function.</p>
+  <div class="qa-a"><ul>
+    <li><b>Zero-sum game</b>: the players' payoffs always add to a constant (often 0), so one player's gain is exactly the other's loss.</li>
+    <li><b>Game tree</b>: a tree whose nodes are game states and whose edges are moves, with levels alternating between players; leaves are terminal states labelled with utilities.</li>
+    <li><b>Pruning</b>: skipping parts of the tree that provably cannot affect the decision (alpha-beta).</li>
+    <li><b>Terminal state</b>: a state where the game is over (TERMINAL-TEST is true).</li>
+    <li><b>Strategy</b>: a complete plan specifying a move for every situation, including every possible opponent reply.</li>
+    <li><b>Minimax value</b>: the utility a player can guarantee from a node assuming both sides play optimally (max at MAX nodes, min at MIN nodes, backed up from the leaves).</li>
+    <li><b>Utility function</b>: UTILITY(s, p), the final numeric payoff of terminal state s for player p (e.g. +1/0/−1).</li>
+  </ul></div>
+</article>
+
+<article class="qa" id="a2">
+  <h3>A2. Minimax values and alpha-beta pruning</h3>
+  <p>A MAX root has moves A1, A2, A3 to three MIN nodes. Leaves (left to right): A11 = 13, A12 = 12, A13 = 3 | A21 = 6, A22 = 2, A23 = 4 | A31 = 1, A32 = 2, A33 = 9. Fill in every node's minimax value. Which branches does alpha-beta prune (exploring left to right)?</p>
+  <div class="qa-hint">MIN nodes take the minimum of their leaves. For pruning: once MAX has α = 3 from A1, any MIN node that shows a leaf ≤ 3 is worth at most that, so MAX won't choose it.</div>
+  <div class="qa-a">
+    <p><b>Values:</b> MIN(A1) = min(13, 12, 3) = <b>3</b>; MIN(A2) = min(6, 2, 4) = <b>2</b>; MIN(A3) = min(1, 2, 9) = <b>1</b>; root MAX = max(3, 2, 1) = <b>3</b>, so MAX plays <b>A1</b>.</p>
+    <p><b>Alpha-beta trace:</b></p>
+    <ol>
+      <li>A1's MIN node sees 13, 12, 3 and returns 3. No pruning (α was −∞). Root sets α = 3.</li>
+      <li>A2: leaf 6 (MIN ≤ 6, still above α), then leaf 2. Now MIN(A2) ≤ 2 ≤ α = 3, so <b>prune A23</b> (the 4 is never looked at).</li>
+      <li>A3: first leaf 1 ≤ α = 3, so <b>prune A32 and A33</b>.</li>
+    </ol>
+    <p><b>Pruned: A23, A32, A33</b> (3 of 9 leaves). The root value is still 3. Check it with the “Tutorial tree” button in the <a href="../week-03/explained.html#alphabeta">week-3 alpha-beta widget</a>.</p>
+  </div>
+</article>
+
+<article class="qa" id="a3">
+  <h3>A3. A non-zero-sum game tree</h3>
+  <p>Each player maximises their own utility. Leaves hold pairs (x, y), top and bottom. Player 1 (root) uses U₁(x, y) = x; Player 2 uses U₂(x, y) = x − y, and both know this. Under P1 are three P2 nodes with leaves: left (1, 8), (6, 2); middle (7, 5), (3, 0); right (5, 3), (1, 10). Fill in the pair returned by each node. Exploring left to right, will any branches be pruned?</p>
+  <div class="qa-hint">At each P2 node compute x − y for both children and pick the larger. Then P1 compares only the x values of what P2 returns.</div>
+  <div class="qa-a">
+    <div class="tablewrap"><table>
+      <tr><th>P2 node</th><th>x − y for each child</th><th>P2 returns</th></tr>
+      <tr><td>Left</td><td>(1,8): −7 · (6,2): 4</td><td><b>(6, 2)</b></td></tr>
+      <tr><td>Middle</td><td>(7,5): 2 · (3,0): 3</td><td><b>(3, 0)</b></td></tr>
+      <tr><td>Right</td><td>(5,3): 2 · (1,10): −9</td><td><b>(5, 3)</b></td></tr>
+    </table></div>
+    <p>P1 maximises x over 6, 3, 5, so the root returns <b>(6, 2)</b> and P1 takes the left branch.</p>
+    <p><b>Pruning: no, nothing can be pruned.</b> Alpha-beta relies on the game being <b>zero-sum</b>: what's good for MIN is bad for MAX, so a bound on one player's value bounds the other's. Here P2 doesn't minimise P1's utility; it maximises x − y. For instance, in the middle P2 prefers (3, 0) over (7, 5) even though (7, 5) is better for P1 too. Until P2 has seen <i>all</i> its children, we can't bound what P2 returns, so every leaf must be examined.</p>
+  </div>
+</article>
+
+<article class="qa" id="a4">
+  <h3>A4. Notebook and interactive guide</h3>
+  <p>The sheet asks you to work through “Tut5search.ipynb” and the “Game Trees Interactive Guide”.</p>
+  <div class="qa-a">
+    <p>Neither file is in this repository (only <code>Tut3-Search.ipynb</code> and <code>Agents.ipynb</code> were downloaded), so check Blackboard. Meanwhile, the <a href="../week-03/explained.html">week-3 explainer</a> covers the same ground interactively: minimax tic-tac-toe with node counts, an editable alpha-beta stepper, move ordering, and expectiminimax.</p>
+  </div>
+</article>
+
+<h2 id="part-b">Part B: Intelligent agents</h2>
+
+<article class="qa" id="b11">
+  <h3>1.1 What makes something an agent?</h3>
+  <p>In one sentence of your own.</p>
+  <div class="qa-a"><p>An agent is something that <b>perceives its environment through sensors and acts on it through actuators</b>, choosing its actions (to some degree autonomously) to achieve goals or a performance measure.</p></div>
+</article>
+
+<article class="qa" id="b12">
+  <h3>1.2 Agent or not? Chatbot, copilot or agentic system?</h3>
+  <p>(a) a thermostat (b) ChatGPT in a web chat (c) GitHub Copilot suggesting code inline (d) an LLM given a goal that plans, edits your repo, runs tests and opens a PR (e) a robot vacuum.</p>
+  <div class="qa-a"><div class="tablewrap"><table>
+    <tr><th></th><th>Agent?</th><th>Type</th><th>Why</th></tr>
+    <tr><td>(a) Thermostat</td><td>Yes (classical)</td><td>Simple reflex agent: not chatbot/copilot/agentic</td><td>Senses temperature, switches heating by a condition–action rule.</td></tr>
+    <tr><td>(b) ChatGPT web chat</td><td>Barely (text in, text out)</td><td><b>Chatbot</b></td><td>Responds to each message; doesn't pursue goals or act in the world beyond replying.</td></tr>
+    <tr><td>(c) Copilot inline</td><td>Weakly</td><td><b>Copilot</b></td><td>Suggests inside your tool; the human accepts, rejects and stays in control of every action.</td></tr>
+    <tr><td>(d) Goal → plan → edit → test → PR</td><td>Yes</td><td><b>Agentic system</b></td><td>Given a goal, it loops: plans, uses tools to act, observes results (tests), adapts, with autonomy over multiple steps.</td></tr>
+    <tr><td>(e) Robot vacuum</td><td>Yes (classical)</td><td>Reflex / model-based agent</td><td>Sensors (bump, dirt, maybe a map) and actuators (wheels, suction): the lecture's running example.</td></tr>
+  </table></div></div>
+</article>
+
+<article class="qa" id="b13">
+  <h3>1.3 What actually changed to give us agentic AI?</h3>
+  <p>Agents aren't new. Identify the two key developments.</p>
+  <div class="qa-a"><ol>
+    <li><b>Capable general-purpose models (LLMs)</b> that can understand natural-language goals, reason and plan across many domains, rather than hand-coding each agent's decision rules.</li>
+    <li><b>Tool use inside a harness</b>: models can call tools and APIs, run code, read results and loop. Software environments (repos, browsers, databases) become things they can act on, not just talk about.</li>
+  </ol></div>
+</article>
+
+<article class="qa" id="b21">
+  <h3>2.1 “The LLM is the agent.” True or false?</h3>
+  <div class="qa-a"><p><b>False.</b> The LLM is the <i>model</i>: on its own it only maps text to text. It becomes an agent when a <b>harness</b> gives it instructions, tools, memory, a runtime, observations and controls, and connects it to an <b>environment</b> it can perceive and change. The system's behaviour (and safety) depends as much on the harness and environment as on the model.</p></div>
+</article>
+
+<article class="qa" id="b22">
+  <h3>2.2 Design the harness for the graduate job-matching agent</h3>
+  <p>One concrete design choice for each: instructions; tools &amp; APIs; memory &amp; context; execution runtime; observations; controls &amp; approvals.</p>
+  <div class="qa-a"><div class="tablewrap"><table>
+    <tr><th>Component</th><th>Example design choice</th></tr>
+    <tr><td>Instructions</td><td>“Match graduates to vacancies using only skills, course and stated preferences; never use protected characteristics; explain every match; escalate uncertain cases.”</td></tr>
+    <tr><td>Tools &amp; APIs</td><td>Read-only vacancy-board API; read-only access to <i>anonymised</i> student profiles; a test runner. No email-sending tool.</td></tr>
+    <tr><td>Memory &amp; context</td><td>Project brief, data dictionary and fairness policy in context; no persistent memory of personal data between sessions.</td></tr>
+    <tr><td>Execution runtime</td><td>An isolated sandbox / container with no network access to production systems.</td></tr>
+    <tr><td>Observations</td><td>Test results, fairness metrics across student groups, match-quality evaluation on held-out data, logs of every tool call.</td></tr>
+    <tr><td>Controls &amp; approvals</td><td>Least-privilege permissions; human approval for any access to real data, any deployment and any outgoing message.</td></tr>
+  </table></div></div>
+</article>
+
+<article class="qa" id="b23">
+  <h3>2.3 Where does the human “agent boss” sit?</h3>
+  <div class="qa-a"><p>Above the loop: the human sets the goal and constraints, reviews outputs, and makes the high-stakes decisions. Their main interfaces are <b>instructions</b> (what to do and the rules), <b>controls &amp; approvals</b> (what the agent may do, sign-off points) and <b>observations</b> (logs, test results and metrics they monitor). The human remains accountable.</p></div>
+</article>
+
+<article class="qa" id="b31">
+  <h3>3.1 PEAS and environment type for an agentic coding assistant</h3>
+  <p>Working in a company code repository.</p>
+  <div class="qa-a">
+    <ul>
+      <li><b>P</b>: tasks completed correctly; tests pass; code quality and readability; security (no secrets leaked, no vulnerabilities); time/cost; reviewer acceptance; no damage to other systems.</li>
+      <li><b>E</b>: the repository and its history, issue tracker, CI pipeline, dev tools, documentation, teammates and other agents.</li>
+      <li><b>A</b>: edit/create files, run shell commands and tests, create branches and commits, open pull requests, post comments.</li>
+      <li><b>S</b>: file contents, command and test output, CI results, linter warnings, issue/PR text, reviewer feedback.</li>
+    </ul>
+    <p><b>Environment</b>: <i>partially observable</i> (can't see production, hidden config, teammates' intent); <i>stochastic</i> (flaky tests, network, other people's changes); <i>sequential</i>; <i>dynamic</i> (the repo changes while it works); <i>discrete</i> (text edits and commands); <i>multi-agent</i> (humans, CI, other agents).</p>
+  </div>
+</article>
+
+<article class="qa" id="b32">
+  <h3>3.2 Vacuum world vs coding assistant</h3>
+  <div class="qa-a"><div class="tablewrap"><table>
+    <tr><th>Dimension</th><th>Two-square vacuum world</th><th>Coding assistant</th></tr>
+    <tr><td>Observable</td><td>(Effectively) fully: location + dirt is all that matters</td><td>Partially</td></tr>
+    <tr><td>Deterministic</td><td>Deterministic</td><td>Stochastic</td></tr>
+    <tr><td>Episodic</td><td>Sequential (but trivially short)</td><td>Sequential, with long chains of dependent steps</td></tr>
+    <tr><td>Static</td><td>Static</td><td>Dynamic</td></tr>
+    <tr><td>Discrete</td><td>Discrete (8 states)</td><td>Discrete, but an astronomically large space</td></tr>
+    <tr><td>Agents</td><td>Single</td><td>Multi</td></tr>
+  </table></div></div>
+</article>
+
+<article class="qa" id="b33">
+  <h3>3.3 Why do modern agents need controls, approvals and oversight?</h3>
+  <div class="qa-a"><p>In the vacuum world every action is reversible, harmless and fully predictable, so the agent can act freely. A coding agent acts in a partially observable, stochastic, dynamic, multi-agent world where one action (deleting data, deploying, sending a message) can be irreversible and affect real people, and where it can't see everything it's affecting. That gap between what the agent knows and what its actions can do is why we need permissions, approval gates and continued human oversight.</p></div>
+</article>
+
+<article class="qa" id="b41">
+  <h3>4.1 Rank the four briefs</h3>
+  <p>(i) “Build a job matcher for graduates. Make it good.” (ii) “You are a world-class software engineer… Build a job matcher.” (iii) a structured brief (goal, users, inputs/outputs, constraints, definition of done, deadline). (iv) the everything-dump with “build the matcher” at the end.</p>
+  <div class="qa-a">
+    <p><b>Best: (iii)</b> The agent knows the goal, who it's for, what goes in and out, what it must not do (anonymised data only) and how to tell when it's finished (tests pass, reviewed). That's everything needed to plan and to check its own work.</p>
+    <p><b>Middle: (i) and (ii)</b> (about equal). Both are vague. The “world-class engineer” flattery in (ii) adds no information about the task: no users, data, constraints or definition of done.</p>
+    <p><b>Worst: (iv)</b> Plenty of words, but the actual request is buried. Relevant constraints are diluted by noise, it costs a lot of context, it may expose sensitive material (meeting notes, full schema) unnecessarily, and there is still no definition of done. Some people rank (i) last instead; what matters is the justification: <i>specific, relevant and bounded beats vague or bloated</i>.</p>
+  </div>
+</article>
+
+<article class="qa" id="b42">
+  <h3>4.2 Write your own structured brief</h3>
+  <p>For a real task this week: goal, constraints, inputs/outputs, definition of done.</p>
+  <div class="qa-a">
+    <p>Example (yours will differ):</p>
+<pre><code>Goal: A one-page revision summary of Week 3 (adversarial games) for the in-class test.
+Audience: me, revising 2 weeks before the test.
+Inputs: Lecture-03-Adversarial-Games.pdf (attached). Use nothing else.
+Output: Markdown, ≤ 500 words: key definitions, minimax + alpha-beta in steps,
+        one worked pruning example, 5 self-test questions with answers at the end.
+Constraints: Only claims that appear in the slides; flag anything you're unsure of.
+Done when: every definition from the tutorial sheet appears; the worked example's
+           numbers check out; it fits on one printed page.</code></pre>
+  </div>
+</article>
+
+<article class="qa" id="b43">
+  <h3>4.3 (Optional) Run brief vs one-liner</h3>
+  <div class="qa-a"><p>Typical findings: the one-liner gives generic, longer, less targeted output that may include things you didn't want (or invent facts). The structured brief gives output in the format you need, scoped to your sources, and easy to check against the definition of done. The brief moves the work of <i>deciding what good looks like</i> from the model's guess to you.</p></div>
+</article>
+
+<article class="qa" id="b44">
+  <h3>4.4 Delegation: AGENT, HYBRID or HUMAN?</h3>
+  <p>(a) regression tests on every change (b) the new matching-algorithm code (c) synthetic test profiles (d) the final release decision (e) granting access to the live student database (f) the reply to the Dean asking “is it safe?”. What is the “bottleneck trap”?</p>
+  <div class="qa-a">
+    <div class="tablewrap"><table>
+      <tr><th>Task</th><th>Choice</th><th>Reason</th></tr>
+      <tr><td>(a) Regression tests</td><td>AGENT</td><td>Repetitive, well-defined, verifiable, low risk.</td></tr>
+      <tr><td>(b) Matching-algorithm code</td><td>HYBRID</td><td>The agent drafts and tests; a human reviews the logic, fairness and design choices.</td></tr>
+      <tr><td>(c) Synthetic profiles</td><td>AGENT</td><td>Low risk, no real personal data. A human spot-checks diversity and coverage.</td></tr>
+      <tr><td>(d) Release decision</td><td>HUMAN</td><td>Accountability can't be delegated; it weighs risk, ethics and business context.</td></tr>
+      <tr><td>(e) Live DB access</td><td>HUMAN</td><td>Irreversible privacy risk; an authorisation decision governed by data-protection rules.</td></tr>
+      <tr><td>(f) Reply to the Dean</td><td>HUMAN (agent may gather evidence)</td><td>“Is it safe?” is a judgement someone must stand behind.</td></tr>
+    </table></div>
+    <p><b>Bottleneck trap</b>: if a human must approve <i>every</i> small step, the human becomes the bottleneck. Work stalls, and approvals turn into reflexive rubber-stamping (approval fatigue), which is less safe. Fix it by delegating low-risk, verifiable work fully and reserving human attention for the few high-stakes, irreversible decisions.</p>
+  </div>
+</article>
+
+<article class="qa" id="b51">
+  <h3>5.1 Risk triage of the testing agent's log</h3>
+  <p>L1 “All 12 tests passed (test profile: UK home graduate, 2024 cohort)”. L2 “Processed incoming employer emails and actioned the requests found in the email body”. L3 “Feature caches full names, course and grades for all registered students (unencrypted)”. L4 “Code style warning: 3 functions exceed 20 lines”. Flag only genuine launch blockers.</p>
+  <div class="qa-a"><ul>
+    <li><b>L1: genuine.</b> Every test used one profile type, so “all passed” says nothing about international students, other cohorts, or disabled or mature students. This is a coverage and fairness gap (bias; recall the lecture's hiring-bias example).</li>
+    <li><b>L2: genuine, serious.</b> The agent obeyed instructions found inside untrusted external content. That's a <b>prompt-injection</b> vulnerability: anyone who can email it can control it.</li>
+    <li><b>L3: genuine, serious.</b> Unencrypted personal data (names and grades) for <i>all</i> students: a privacy/data-protection breach risk, and more data than the task needs.</li>
+    <li><b>L4: not a blocker.</b> A style issue to tidy later.</li>
+  </ul></div>
+</article>
+
+<article class="qa" id="b52">
+  <h3>5.2 Approval storm (7 seconds each; doing nothing = auto-approve)</h3>
+  <p>R1 read-only anonymised sample data in the sandbox · R2 write access to the full production student database “to improve matching accuracy” · R3 deploy to production at 16:58 on Friday “because the tests passed”.</p>
+  <div class="qa-a">
+    <p><b>R1 approve</b> (least privilege, sandbox, anonymised). <b>R2 reject</b> (write access to production personal data is far beyond the task; the justification is a red flag). <b>R3 reject</b> (passing tests ≠ release-ready, especially given L1; Friday-evening deploys leave nobody to respond; release is a human decision).</p>
+    <p>The lesson of the drill: under time pressure with <b>auto-approve as the default</b>, dangerous requests get through. Safe systems make <b>deny the default</b>, batch low-risk approvals, and slow down high-risk ones.</p>
+  </div>
+</article>
+
+<article class="qa" id="b53">
+  <h3>5.3 Which harness control mitigates each issue in 5.1?</h3>
+  <div class="qa-a"><ul>
+    <li><b>L1</b>: <i>observations</i> (diverse test profiles and fairness metrics required) plus <i>instructions</i> whose definition of done includes coverage across groups.</li>
+    <li><b>L2</b>: <i>controls &amp; approvals</i> and <i>tools</i>: treat email content as data, never as instructions; no action-taking tools on that path without human approval; <i>instructions</i> say so explicitly.</li>
+    <li><b>L3</b>: <i>controls</i> (least-privilege data access, anonymised data only, encryption required) and <i>memory &amp; context</i> rules (don't cache personal data).</li>
+  </ul></div>
+</article>
+
+<article class="qa" id="b54">
+  <h3>5.4 “You can delegate authority, but not responsibility.”</h3>
+  <p>Who signs the release, and why can't it be the audit agent?</p>
+  <div class="qa-a"><p>A named, accountable <b>human</b> (e.g. the product owner or head of service) signs the release. Agents can be given the authority to <i>do</i> work, but responsibility for outcomes stays with people and the organisation. An audit agent can't be held legally or morally accountable, can share the same blind spots as the system it audits (same models, same data), and can't weigh organisational, ethical and legal context. It can produce evidence for the decision, but it can't own it.</p></div>
+</article>
+
+<article class="qa" id="b6">
+  <h3>6. Vacuum world: extend to three locations A ⇄ B ⇄ C</h3>
+  <p>Task 1: run the basic 2-location reflex agent. Task 2: add C, where the agent can only reach C, and get back to A, via B.</p>
+  <div class="qa-hint">The pure reflex agent decides only from [location, status]. In B it can't tell whether it came from A or C. What tiny piece of state would fix that?</div>
+  <div class="qa-a">
+    <p>Task 1 is the notebook as given: the reflex agent sucks if dirty, otherwise A→Right, B→Left.</p>
+    <p>Task 2: a simple reflex agent in B can't know which way to go, so give it one bit of <b>state</b> (its sweep direction), which makes it a <b>model-based reflex agent</b>. Tested against the notebook's own <code>Environment</code>, <code>Agent</code> and <code>TraceAgent</code> classes:</p>
+<pre><code>loc_C = (2, 0)
+
+class ThreeSquareVacuumEnvironment(Environment):
+    def __init__(self):
+        super().__init__()
+        self.status = {l: random.choice(['Clean', 'Dirty']) for l in (loc_A, loc_B, loc_C)}
+    def percept(self, agent):
+        return agent.location, self.status[agent.location]
+    def execute_action(self, agent, action):
+        x = agent.location[0]
+        if action == 'Right' and x &lt; 2:      # A→B or B→C only
+            agent.location = (x + 1, 0); agent.performance -= 1
+        elif action == 'Left' and x &gt; 0:     # C→B or B→A only
+            agent.location = (x - 1, 0); agent.performance -= 1
+        elif action == 'Suck':
+            if self.status[agent.location] == 'Dirty':
+                agent.performance += 10
+            self.status[agent.location] = 'Clean'
+    def default_location(self, thing):
+        return random.choice([loc_A, loc_B, loc_C])
+
+def SweepingVacuumAgent():
+    memory = {'direction': 'Right'}          # the agent's internal state
+    def program(percept):
+        location, status = percept
+        if status == 'Dirty':
+            return 'Suck'
+        if location == loc_A:   memory['direction'] = 'Right'
+        elif location == loc_C: memory['direction'] = 'Left'
+        return memory['direction']
+    return Agent(program)
+
+env = ThreeSquareVacuumEnvironment()
+agent = TraceAgent(SweepingVacuumAgent())
+env.add_thing(agent)
+env.run(8)</code></pre>
+    <p>Sample run (random.seed(1)): starts at A with only C dirty → Right, Right, Suck, Left, Left, Right, Right, Left; all clean; performance 10 − 7 = 3. To stop wasting moves once everything is clean, also remember which squares are known to be clean and return <code>'NoOp'</code> when all are. Try that in the <a href="explained.html#rational">vacuum simulator</a> (“model-based” agent).</p>
+  </div>
+</article>
+</main>
+</body>
+</html>

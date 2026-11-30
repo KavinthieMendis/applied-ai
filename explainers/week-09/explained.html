@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 9 · Deep Learning &amp; Computer Vision — explained simply</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="9" data-kind="explained">
+<main class="content">
+<p class="tag">Week 9 · Deep Learning and Computer Vision · Aleka Psarrou</p>
+<h1>Deep learning &amp; computer vision, explained simply</h1>
+<p class="lede">How machines “see”: images as numbers, features, convolution and filters, feature maps, ReLU, pooling, how a CNN is built and trained, and the landmark architectures from LeNet to EfficientNet.</p>
+<p class="small muted">Source: <code>weeks/week-09-deep-learning-computer-vision/lecture/Lecture-09-Deep-Learning-and-Computer-Vision.pdf</code> (main sources: Stanford CS231n, MIT 6.S191, QMUL). The two small <code>support/*.epub</code> files only contain a link to an HTML page that wasn't included, so they're empty in this repo.</p>
+
+<div class="callout analogy"><b>The analogy for this page: a stencil detective</b>
+<p>Imagine sliding a small transparent <b>stencil</b> (say, of a diagonal line) over every part of a photo and writing down how well it matches at each spot. Do that with many stencils (edges, corners, textures) and you get maps of <i>where</i> each pattern appears. Stack the process (stencils over the maps) and you find eyes, wheels, faces. A CNN does exactly this, and <b>learns its own stencils</b>.</p></div>
+
+<h2 id="dl">1. Deep learning and the four vision tasks</h2>
+<p><b>Deep learning</b> = neural networks with many layers that learn <b>features</b> directly from raw data. Applications: face recognition, detecting haemorrhages in retinal images, self-driving perception, robotics, surveillance. Perception is one of the biggest bottlenecks in those fields.</p>
+<figure class="widget" id="w-tasks">
+  <figcaption class="w-title">Classification → localisation → detection → segmentation</figcaption>
+  <div class="controls" id="tk-btns"></div>
+  <svg class="viz" id="tk-svg" viewBox="0 0 420 240" style="max-width:460px" role="img" aria-label="A scene with a dog and a cat illustrating the four vision tasks"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> difficulty rises left to right. Classification gives one label for the whole image; localisation adds one box; detection finds <i>every</i> object with a box and label; segmentation labels every pixel.</p>
+</figure>
+
+<h2 id="pixels">2. What do computers see? Pixels and numbers</h2>
+<p>An image is a grid of <b>pixel intensities</b>, i.e. a numeric array: greyscale is H × W, colour is H × W × 3 (red, green, blue channels). A classifier turns that array into class probabilities (e.g. digit “eight” 0.7, “five” 0.15, “six” 0.1, “one” 0.05).</p>
+<figure class="widget" id="w-px">
+  <figcaption class="w-title">Draw a letter, see the numbers</figcaption>
+  <div class="controls"><button class="pill" type="button" id="px-x">Lecture “X”</button><button class="pill" type="button" id="px-dx">Distorted X</button><button class="pill" type="button" id="px-clr">Clear</button><span class="small muted">Click cells to toggle.</span></div>
+  <div class="row"><div id="px-grid" class="grid-cells" style="grid-template-columns:repeat(9,28px)" role="grid" aria-label="9 by 9 pixel grid"></div><pre id="px-num" class="small" style="margin:0"></pre></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the original and distorted X are the same letter to you, but very different arrays to a computer. Comparing whole images pixel by pixel fails. Look closer, though: both contain the same <b>local features</b> (small diagonal strokes and a crossing), just at different positions. CNNs exploit exactly that.</p>
+</figure>
+<h3>Hand-crafted features: the traditional pipeline</h3>
+<p>Before deep learning: <b>input image → hand-crafted feature extraction</b> (edge detectors, HOG, SIFT, SURF, designed by engineers using domain knowledge) <b>→ learning algorithm</b> (SVM, decision trees, random forests, k-NN) <b>→ prediction</b>. The algorithm learned the classifier, not the features. Hand-designed features struggle with <b>viewpoint, scale, lighting, deformation, occlusion, background clutter and within-class variation</b> all at once, so gains plateaued. The question became: better classifiers, or better features? Can we <b>learn the features</b> from data?</p>
+
+<h2 id="conv">3. Convolution: sliding a filter</h2>
+<p>A <b>filter</b> (kernel) is a small matrix describing a local pattern, e.g. a 3 × 3 diagonal line. <b>One convolution step</b>: lay the filter on a patch of the image, multiply corresponding entries (⊙), and add the products to get one number, the <b>response</b>. Slide the filter across the image (the step size is the <b>stride</b>) and the responses form a <b>feature map</b>: a map of <i>where</i> the pattern occurs. Higher values mean stronger matches.</p>
+<figure class="widget" id="w-conv">
+  <figcaption class="w-title">Step through a convolution</figcaption>
+  <div class="controls small">Image + filter presets:
+    <button class="pill" type="button" data-p="lx">Lecture: 5×5 X with X filter</button>
+    <button class="pill" type="button" data-p="d1">X with “\” diagonal filter</button>
+    <button class="pill" type="button" data-p="tut">Tutorial Q2 (try by hand first!)</button>
+    <button class="pill" type="button" data-p="edge">Vertical edge detector</button>
+  </div>
+  <div class="controls"><label>stride <select id="cv-s"><option>1</option><option>2</option></select></label><label>padding <select id="cv-p"><option>0</option><option>1</option></select></label><label><input type="checkbox" id="cv-relu"> apply ReLU to the feature map</label></div>
+  <div class="controls"><button class="btn" type="button" id="cv-step">Slide ▶</button><button class="btn ghost" type="button" id="cv-all">Compute all</button><button class="btn ghost" type="button" id="cv-r">Reset</button></div>
+  <div class="row" style="align-items:center">
+    <div><div class="small muted">Image (click to edit)</div><div id="cv-img" class="grid-cells"></div></div>
+    <div style="font-size:24px">∗</div>
+    <div><div class="small muted">Filter (click: cycles −1, 0, 1)</div><div id="cv-k" class="grid-cells" style="grid-template-columns:repeat(3,38px)"></div></div>
+    <div style="font-size:24px">=</div>
+    <div><div class="small muted">Feature map</div><div id="cv-out" class="grid-cells"></div></div>
+  </div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the lecture's X filter on the 5 × 5 X gives the feature map [3 0 3 / 0 5 0 / 3 0 3]. The centre 5 is the strongest response: the whole X pattern is there. The output is smaller than the input: (n − k + 2p)/s + 1, so 5 → 3 with stride 1 and no padding. Padding keeps the size; stride 2 halves it. The edge detector produces negative values; tick ReLU to see them become 0.</p>
+</figure>
+<p>No single filter describes an X. <b>Multiple filters</b> respond to different parts (“\”, “/”, the crossing). Traditional vision hand-designed such filters (edges, corners, texture, sharpening). <b>Deep learning learns them.</b></p>
+<div class="callout recap"><b>Recap</b><p>Convolution = multiply a filter with an image patch element-wise, sum, slide. The result is a feature map showing where the filter's pattern appears.</p></div>
+
+<h2 id="cnn">4. Why CNNs beat fully connected networks on images</h2>
+<ul>
+  <li><b>Fully connected networks</b> flatten the image, which <b>loses the 2-D layout</b>, and every hidden neuron connects to every pixel, so large images need <b>millions of parameters</b>.</li>
+  <li><b>Local receptive fields</b>: each unit in a feature map connects only to a small patch (e.g. 3 × 3 = 9 pixels).</li>
+  <li><b>Weight sharing</b>: the <i>same</i> filter weights and bias are reused at every location: y<sub>A</sub> = Σ wᵢx<sub>i,A</sub> + b and y<sub>B</sub> = Σ wᵢx<sub>i,B</sub> + b. A pattern learned in one place is detected everywhere, with very few parameters.</li>
+  <li><b>Multiple filters per layer</b>: K filters, each with its own weights and bias, give K feature maps. Output volume = h × w × d, where depth d = number of filters. A filter spans <b>all</b> input channels, e.g. 5 × 5 × 3 on a 32 × 32 × 3 colour image.</li>
+</ul>
+<figure class="widget" id="w-size">
+  <figcaption class="w-title">Conv-layer calculator: output size and parameters</figcaption>
+  <div class="controls small">Presets: <button class="pill" type="button" data-z="32,32,3,2,5,1,0">Lecture: 32×32×3, two 5×5 filters</button><button class="pill" type="button" data-z="32,32,3,16,3,1,0">Tutorial CNN: 1st Conv2D(16, 3×3)</button><button class="pill" type="button" data-z="15,15,16,32,3,1,0">…2nd Conv2D(32) after pooling</button><button class="pill" type="button" data-z="8,8,1,2,3,1,1">Lecture small CNN stage 1</button></div>
+  <div class="controls"><label>H <input type="number" id="sz-h" value="32" min="1"></label><label>W <input type="number" id="sz-w" value="32" min="1"></label><label>channels C <input type="number" id="sz-c" value="3" min="1"></label><label>filters K <input type="number" id="sz-k" value="2" min="1"></label><label>kernel k <input type="number" id="sz-f" value="5" min="1"></label><label>stride s <input type="number" id="sz-s" value="1" min="1"></label><label>padding p <input type="number" id="sz-p" value="0" min="0"></label></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> output side = ⌊(n − k + 2p)/s⌋ + 1, depth = K. Parameters = K × (k × k × C + 1), where the +1 is each filter's bias. They don't depend on image size, thanks to weight sharing. The tutorial's first layer: 16 × (3·3·3 + 1) = <b>448</b>. Compare with a fully connected layer on the same image (last line).</p>
+</figure>
+
+<h2 id="relu-pool">5. ReLU and pooling</h2>
+<p><b>ReLU</b> (rectified linear unit), g(z) = max(0, z), is applied pixel by pixel after every convolution. It replaces negatives with zero and adds the <b>non-linearity</b> a deep network needs. Compared with older activations:</p>
+<div class="tablewrap"><table class="small"><tr><th>Activation</th><th>Range</th><th>Pros</th><th>Cons</th></tr>
+<tr><td>sigmoid 1/(1 + e<sup>−x</sup>)</td><td>[0, 1]</td><td>Historically popular</td><td>Saturated neurons “kill” gradients; not zero-centred; expensive (exp)</td></tr>
+<tr><td>tanh</td><td>[−1, 1]</td><td>Zero-centred</td><td>Still saturates and kills gradients</td></tr>
+<tr><td><b>ReLU</b> max(0, x)</td><td>[0, ∞)</td><td>No saturation for x &gt; 0; ~6× faster convergence in practice; cheap</td><td>Not zero-centred</td></tr></table></div>
+<p><b>Pooling</b> summarises local regions to make feature maps smaller: usually a 2 × 2 window with stride 2. <b>Max pooling</b> keeps the largest value; <b>average pooling</b> keeps the mean. It's applied to each channel separately and has <b>no learned weights</b>: height and width shrink, the channel count stays the same.</p>
+<figure class="widget" id="w-pool">
+  <figcaption class="w-title">Max vs average pooling (2 × 2, stride 2)</figcaption>
+  <div class="controls"><label>Type <select id="pl-t"><option value="max">Max pooling</option><option value="avg">Average pooling</option></select></label>
+  <button class="pill" type="button" id="pl-lec">Lecture map (top-left 31)</button><button class="pill" type="button" id="pl-tut">Tutorial Q3 map (top-left 29)</button><span class="small muted">Click a cell and type to edit.</span></div>
+  <div class="row" style="align-items:center"><div id="pl-in" class="grid-cells" style="grid-template-columns:repeat(4,46px)"></div><div style="font-size:22px">→</div><div id="pl-out" class="grid-cells" style="grid-template-columns:repeat(2,58px)"></div></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the lecture's map gives max [100 184 / 12 45] and average [36.5 80 / 12 15]. The tutorial's version changes only the top-left number (29 instead of 31), so its top-left average becomes 36. Max pooling keeps the strongest response in each region (“was the feature present here?”) and gives a little tolerance to small shifts.</p>
+</figure>
+
+<h2 id="arch">6. Putting it together and training the whole CNN</h2>
+<p>A small CNN from the lecture: input 8 × 8 × 1 → [Conv 2 filters 3 × 3 × 1, ReLU, 2 × 2 max pool] → 4 × 4 × 2 → [Conv 4 filters 3 × 3 × 2, ReLU, pool] → 2 × 2 × 4 → [Conv 8 filters 3 × 3 × 4, ReLU, pool] → 1 × 1 × 8 → flatten (8 values) → fully connected → 3 class scores (X, +, O). Convs use stride 1, padding 1; pools use stride 2. Each filter spans <b>all</b> feature maps of the previous stage.</p>
+<p><b>Training</b>: compare the output with the target using a loss L, then update <i>all</i> learned weights θ (filters W₁, W₂, W₃, the FC weights V and their biases) by gradient descent: θ<sub>new</sub> = θ − η ∂L/∂θ (backpropagation, week 8). For a shared filter, the gradients from every image location are <b>summed</b> to update the one set of weights.</p>
+<p><b>Feature hierarchy</b>: early layers learn edges, colour and contrast; middle layers learn textures and object parts; deep layers learn high-level object patterns (seen in VGG-16's conv1_1 → conv3_2 → conv5_3). Each layer builds on the previous one's output, bridging the gap from pixels to meaning. This is <b>end-to-end learning</b>: features and classifier are trained together.</p>
+<figure class="widget" id="w-rf">
+  <figcaption class="w-title">Receptive field and the VGG trick</figcaption>
+  <div class="controls"><label>Stacked conv layers <input type="range" id="rf-n" min="1" max="6" value="3"> <span id="rf-nv"></span></label><label>kernel <select id="rf-k"><option>3</option><option>5</option><option>7</option></select></label><label>channels C <input type="number" id="rf-c" value="64" min="1"></label></div>
+  <svg class="viz" id="rf-svg" viewBox="0 0 560 120" role="img" aria-label="Receptive field growing with depth"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> each extra 3 × 3 layer widens what a deep unit can “see” by 2 pixels: 3 → 5 → 7. VGG's insight: <b>three stacked 3 × 3 convs</b> see the same 7 × 7 region as <b>one 7 × 7</b> conv, with fewer parameters (3 × 9 = 27 vs 49 per channel pair) and three ReLUs instead of one.</p>
+</figure>
+
+<h2 id="history">7. CNN history and architectures</h2>
+<div class="tablewrap"><table>
+<tr><th>Year</th><th>Model</th><th>Key idea</th></tr>
+<tr><td>1980</td><td>Neocognitron (Fukushima)</td><td>Early hierarchical vision network</td></tr>
+<tr><td>1986</td><td>Backpropagation (Rumelhart, Hinton, Williams)</td><td>A general training method (not an architecture)</td></tr>
+<tr><td>1989–98</td><td>LeNet (LeCun et al.)</td><td>CNN for handwritten digits</td></tr>
+<tr><td>2012</td><td><b>AlexNet</b> (Krizhevsky, Sutskever, Hinton)</td><td>Won ImageNet by a large margin: 5 conv + 3 FC layers, ReLU, max-pooling, dropout, GPU training. Deep CNNs beat traditional vision</td></tr>
+<tr><td>2014</td><td><b>VGG</b></td><td>Simple stacks of 3 × 3 convs (stride 1, pad 1) and 2 × 2 pools; 16/19 layers (AlexNet had 8); top-5 error 11.7% (ZFNet 2013) → 7.3%</td></tr>
+<tr><td>2014</td><td><b>GoogLeNet / Inception</b></td><td>Parallel multi-scale branches joined along channels; 1 × 1 convs reduce channels before big filters; global average pooling; 22 layers, ~12× fewer parameters than AlexNet; 6.7% top-5</td></tr>
+<tr><td>2015</td><td><b>ResNet</b></td><td>Residual/skip connections: a block learns a correction F(x) and outputs F(x) + x, so extra layers can at worst be the identity; 152 layers; 3.57% top-5 (ensemble), ILSVRC 2015 winner</td></tr>
+<tr><td>2017</td><td><b>MobileNet</b></td><td>Depthwise (per-channel 3 × 3) + pointwise (1 × 1) convolutions for phones; width and resolution multipliers</td></tr>
+<tr><td>2019</td><td><b>EfficientNet</b></td><td>Compound scaling of depth d = αᵠ, width w = βᵠ, resolution r = γᵠ with αβ²γ² ≈ 2; B0 found by architecture search, scaled to B1–B7; +1 in φ ≈ 2× FLOPs</td></tr>
+</table></div>
+<figure class="widget" id="w-mob">
+  <figcaption class="w-title">1 × 1 convolutions and MobileNet's savings</figcaption>
+  <div class="controls"><label>input channels <input type="number" id="mb-i" value="32" min="1"></label><label>output channels <input type="number" id="mb-o" value="64" min="1"></label><label>kernel <input type="number" id="mb-k" value="3" min="1"></label></div>
+  <div class="tablewrap"><table id="mb-t" class="small"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the lecture's example (32 → 64 channels, 3 × 3, biases excluded) gives standard 18,432 weights vs depthwise 288 + pointwise 2,048 = 2,336, about <b>7.9× fewer</b>. A 1 × 1 conv mixes channels at each pixel without changing height or width (e.g. 32 filters of 1 × 1 × 64 turn 56 × 56 × 64 into 56 × 56 × 32), which is how Inception reduces computation too.</p>
+</figure>
+<svg class="viz" viewBox="0 0 560 150" role="img" aria-label="Residual block: input x goes through layers F(x) and a shortcut, and they are added" style="max-width:560px">
+  <rect x="20" y="55" width="60" height="40" rx="6" class="node"/><text x="50" y="80" text-anchor="middle" class="ink">x</text>
+  <rect x="140" y="55" width="110" height="40" rx="6" class="node visited"/><text x="195" y="80" text-anchor="middle" class="ink">conv + ReLU</text>
+  <rect x="290" y="55" width="80" height="40" rx="6" class="node visited"/><text x="330" y="80" text-anchor="middle" class="ink">conv</text>
+  <circle cx="430" cy="75" r="18" class="node current"/><text x="430" y="81" text-anchor="middle" class="on-accent">+</text>
+  <rect x="480" y="55" width="70" height="40" rx="6" class="node"/><text x="515" y="80" text-anchor="middle" class="ink">F(x)+x</text>
+  <path d="M80 75 H140 M250 75 H290 M370 75 H412 M448 75 H480" class="edge hot"/>
+  <path d="M110 75 V20 H430 V57" class="edge" style="stroke-dasharray:5 4"/><text x="270" y="15" text-anchor="middle">shortcut (identity) carries x forward</text>
+  <text x="255" y="125" text-anchor="middle">the layers only need to learn the correction F(x)</text>
+</svg>
+
+<h2 id="tricks">8. Tricks of the trade</h2>
+<ul>
+  <li><b>Initialisation</b>: data initialisation (normalise inputs, e.g. pixels / 255 as in the tutorial) and weight initialisation (scaled to the number of connections and the activation function).</li>
+  <li><b>Regularisation</b>: <b>dropout</b> (randomly drop units to reduce overfitting) and <b>data augmentation</b> (flips, crops, rotations: new variations of the same images).</li>
+  <li><b>Optimisation</b>: gradient descent and <b>stochastic gradient descent (SGD)</b> on <b>mini-batches</b>, randomly sampled each epoch, over <b>many epochs</b>.</li>
+</ul>
+<div class="callout recap"><b>Summary</b><ul>
+<li>Images are numeric arrays; tasks are classification, localisation, detection and segmentation.</li>
+<li>CNNs <b>learn</b> features, from simple patterns (edges) to complex ones (objects).</li>
+<li>Local filters with shared weights produce feature maps; ReLU adds non-linearity; pooling shrinks spatial size.</li>
+<li>Backpropagation trains every filter; data augmentation and dropout reduce overfitting.</li>
+<li>Deeper (VGG), multi-scale (Inception) and residual (ResNet) designs improve accuracy; MobileNet and EfficientNet focus on efficiency.</li></ul></div>
+
+<script>
+AAI.ready(function () {
+  // ---- tasks ----
+  (function () { var W = AAI.$("#w-tasks"), svg = AAI.$("#tk-svg"), mode = 0, names = ["Classification", "Localisation", "Detection", "Segmentation"], btns = AAI.$("#tk-btns");
+    var desc = ["One label for the whole image: “dog”.", "The label plus one bounding box around the main object.", "Every object found, each with a box and a label: dog and cat.", "Every pixel labelled with its class: the exact outline, not just a box."];
+    function draw() { AAI.clear(svg); AAI.svg("rect", { x: 0, y: 0, width: 420, height: 240, rx: 8, style: "fill:var(--surface-2)" }, svg);
+      var dog = "M60 190 Q60 120 110 115 Q120 80 150 90 Q175 80 180 110 Q215 120 215 190 Z", cat = "M270 190 Q265 140 300 135 L292 105 L315 125 L330 125 L352 105 L345 135 Q375 140 370 190 Z";
+      if (mode === 3) { AAI.svg("path", { d: dog, class: "c1", opacity: 0.7 }, svg); AAI.svg("path", { d: cat, class: "c2", opacity: 0.7 }, svg); }
+      else { AAI.svg("path", { d: dog, style: "fill:var(--ink-3)" }, svg); AAI.svg("path", { d: cat, style: "fill:var(--ink-3)", opacity: 0.6 }, svg); }
+      if (mode === 1 || mode === 2) AAI.svg("rect", { x: 52, y: 78, width: 172, height: 120, class: "edge", style: "stroke:var(--s1);stroke-width:3;fill:none" }, svg);
+      if (mode === 2) AAI.svg("rect", { x: 262, y: 98, width: 116, height: 100, class: "edge", style: "stroke:var(--s2);stroke-width:3;fill:none" }, svg);
+      if (mode === 0) AAI.svg("text", { x: 210, y: 30, "text-anchor": "middle", class: "ink", text: "“dog”", style: "font-size:20px;font-weight:700" }, svg);
+      if (mode >= 1) AAI.svg("text", { x: 56, y: 72, class: "ink", text: "dog", style: "font-weight:700" }, svg);
+      if (mode >= 2) AAI.svg("text", { x: 266, y: 92, class: "ink", text: "cat", style: "font-weight:700" }, svg);
+      AAI.$$("button", btns).forEach(function (b, i) { b.classList.toggle("on", i === mode); }); AAI.live(W, "<b>" + names[mode] + "</b>: " + desc[mode]); }
+    names.forEach(function (n, i) { btns.appendChild(AAI.el("button", { type: "button", class: "pill", text: n, onclick: function () { mode = i; draw(); } })); }); draw(); })();
+
+  // ---- pixel grid ----
+  (function () { var W = AAI.$("#w-px"), g = AAI.$("#px-grid"), num = AAI.$("#px-num"), px;
+    var X = ["000000000", "010000010", "001000100", "000101000", "000010000", "000101000", "001000100", "010000010", "000000000"];
+    var DX = ["000000000", "010000000", "001000010", "000100100", "000011000", "000101000", "001000110", "010000000", "000000000"];
+    function load(p) { px = p.map(function (r) { return r.split("").map(Number); }); draw(); }
+    function draw() { AAI.clear(g); px.forEach(function (r, i) { r.forEach(function (v, j) { var c = AAI.el("div", { class: v ? "hi" : "", text: v, role: "gridcell", tabindex: "0", style: "width:28px;height:28px;cursor:pointer" }); c.addEventListener("click", function () { px[i][j] = 1 - px[i][j]; draw(); }); g.appendChild(c); }); });
+      num.textContent = px.map(function (r) { return "[" + r.join(" ") + "]"; }).join("\n"); var on = px.reduce(function (s, r) { return s + r.reduce(function (a, b) { return a + b; }, 0); }, 0);
+      AAI.live(W, "A 9 × 9 binary image = 81 numbers, " + on + " of them “on”."); }
+    AAI.$("#px-x").addEventListener("click", function () { load(X); }); AAI.$("#px-dx").addEventListener("click", function () { load(DX); });
+    AAI.$("#px-clr").addEventListener("click", function () { load(X.map(function () { return "000000000"; })); }); load(X); })();
+
+  // ---- convolution ----
+  (function () { var W = AAI.$("#w-conv"), img, ker, out, pos, positions;
+    var P = { lx: [[[1,0,0,0,1],[0,1,0,1,0],[0,0,1,0,0],[0,1,0,1,0],[1,0,0,0,1]], [[1,0,1],[0,1,0],[1,0,1]]],
+      d1: [[[1,0,0,0,1],[0,1,0,1,0],[0,0,1,0,0],[0,1,0,1,0],[1,0,0,0,1]], [[1,0,0],[0,1,0],[0,0,1]]],
+      tut: [[[1,1,1,0,0],[0,1,1,1,0],[0,0,1,1,1],[0,0,1,1,0],[0,1,1,0,0]], [[1,0,1],[0,1,0],[1,0,1]]],
+      edge: [[[0,0,1,1,1],[0,0,1,1,1],[0,0,1,1,1],[0,0,1,1,1],[0,0,1,1,1]], [[1,0,-1],[1,0,-1],[1,0,-1]]] };
+    function padded() { var p = +AAI.$("#cv-p").value, n = img.length; if (!p) return img; var o = []; for (var i = 0; i < n + 2 * p; i++) { o.push([]); for (var j = 0; j < n + 2 * p; j++) o[i].push(i < p || j < p || i >= n + p || j >= n + p ? 0 : img[i - p][j - p]); } return o; }
+    function reset() { var I = padded(), s = +AAI.$("#cv-s").value, m = Math.floor((I.length - 3) / s) + 1; out = []; positions = []; for (var i = 0; i < m; i++) { out.push([]); for (var j = 0; j < m; j++) { out[i].push(null); positions.push([i, j]); } } pos = -1; draw(); }
+    function val(i, j) { var I = padded(), s = +AAI.$("#cv-s").value, sum = 0, terms = []; for (var a = 0; a < 3; a++) for (var b = 0; b < 3; b++) { sum += I[i * s + a][j * s + b] * ker[a][b]; if (ker[a][b] !== 0) terms.push(I[i * s + a][j * s + b] + "×" + ker[a][b]); } return [sum, terms]; }
+    function draw() { var I = padded(), s = +AAI.$("#cv-s").value, p = +AAI.$("#cv-p").value, relu = AAI.$("#cv-relu").checked, cur = pos >= 0 ? positions[pos] : null;
+      var gi = AAI.clear(AAI.$("#cv-img")); gi.style.gridTemplateColumns = "repeat(" + I.length + ",38px)";
+      I.forEach(function (r, i) { r.forEach(function (v, j) { var inP = cur && i >= cur[0] * s && i < cur[0] * s + 3 && j >= cur[1] * s && j < cur[1] * s + 3, isPad = p && (i < p || j < p || i >= I.length - p || j >= I.length - p);
+        var c = AAI.el("div", { class: inP ? "hi" : "", text: v, style: isPad ? "opacity:.45;border-style:dashed" : "cursor:pointer" }); if (!isPad) c.addEventListener("click", function () { img[i - p][j - p] = img[i - p][j - p] ? 0 : 1; reset(); }); gi.appendChild(c); }); });
+      var gk = AAI.clear(AAI.$("#cv-k")); ker.forEach(function (r, i) { r.forEach(function (v, j) { var c = AAI.el("div", { class: "hi2", text: v, style: "cursor:pointer" }); c.addEventListener("click", function () { ker[i][j] = ker[i][j] === 1 ? -1 : ker[i][j] + 1; reset(); }); gk.appendChild(c); }); });
+      var go = AAI.clear(AAI.$("#cv-out")); go.style.gridTemplateColumns = "repeat(" + out.length + ",38px)";
+      out.forEach(function (r, i) { r.forEach(function (v, j) { var shown = v === null ? "" : relu ? Math.max(0, v) : v; go.appendChild(AAI.el("div", { class: cur && cur[0] === i && cur[1] === j ? "hi" : "", text: shown, style: v !== null && v < 0 && !relu ? "color:var(--bad)" : "" })); }); });
+      if (cur) { var vv = val(cur[0], cur[1]); AAI.live(W, "Position (" + cur[0] + ", " + cur[1] + "): " + (vv[1].length ? vv[1].join(" + ") : "all filter weights are 0") + " = <b>" + vv[0] + "</b>" + (relu && vv[0] < 0 ? " → ReLU → 0" : "") + ". Output size: (" + img.length + " − 3 + 2×" + p + ")/" + s + " + 1 = " + out.length + "."); }
+      else AAI.live(W, "Image " + img.length + "×" + img.length + (p ? " padded to " + I.length + "×" + I.length : "") + ", 3×3 filter, stride " + s + " → feature map " + out.length + "×" + out.length + ". Press <b>Slide</b>.");
+      AAI.$("#cv-step").disabled = pos >= positions.length - 1; }
+    function step() { if (pos >= positions.length - 1) return; pos++; var c = positions[pos]; out[c[0]][c[1]] = val(c[0], c[1])[0]; draw(); }
+    function load(k) { img = P[k][0].map(function (r) { return r.slice(); }); ker = P[k][1].map(function (r) { return r.slice(); }); reset(); }
+    AAI.$$("#w-conv [data-p]").forEach(function (b) { b.addEventListener("click", function () { load(b.getAttribute("data-p")); }); });
+    AAI.$("#cv-step").addEventListener("click", step); AAI.$("#cv-all").addEventListener("click", function () { while (pos < positions.length - 1) step(); });
+    AAI.$("#cv-r").addEventListener("click", reset); ["#cv-s", "#cv-p"].forEach(function (id) { AAI.$(id).addEventListener("change", reset); }); AAI.$("#cv-relu").addEventListener("change", draw);
+    load("lx"); })();
+
+  // ---- size calc ----
+  (function () { var W = AAI.$("#w-size"), ids = ["h", "w", "c", "k", "f", "s", "p"];
+    function d() { var v = ids.map(function (k) { return +AAI.$("#sz-" + k).value; }), H = v[0], Wd = v[1], C = v[2], K = v[3], f = v[4], s = v[5] || 1, p = v[6];
+      var oh = Math.floor((H - f + 2 * p) / s) + 1, ow = Math.floor((Wd - f + 2 * p) / s) + 1, params = K * (f * f * C + 1), fc = H * Wd * C * (oh * ow * K) + oh * ow * K;
+      AAI.live(W, oh < 1 ? "<span class='no'>Kernel larger than the (padded) input.</span>" : "Output: <b>" + oh + " × " + ow + " × " + K + "</b> (⌊(" + H + " − " + f + " + 2×" + p + ")/" + s + "⌋ + 1 = " + oh + "). Parameters: " + K + " × (" + f + "×" + f + "×" + C + " + 1) = <b>" + params.toLocaleString() + "</b>. After a 2×2 max-pool: " + Math.floor(oh / 2) + " × " + Math.floor(ow / 2) + " × " + K + " (0 parameters).<br>A fully connected layer producing the same " + (oh * ow * K).toLocaleString() + " outputs would need " + fc.toLocaleString() + " parameters."); }
+    AAI.$$("#w-size [data-z]").forEach(function (b) { b.addEventListener("click", function () { b.getAttribute("data-z").split(",").forEach(function (x, i) { AAI.$("#sz-" + ids[i]).value = x; }); d(); }); });
+    ids.forEach(function (k) { AAI.$("#sz-" + k).addEventListener("input", d); }); d(); })();
+
+  // ---- pooling ----
+  (function () { var W = AAI.$("#w-pool"), M;
+    function load(tl) { M = [[tl, 15, 28, 184], [0, 100, 70, 38], [12, 12, 7, 2], [12, 12, 45, 6]]; draw(); }
+    function draw() { var t = AAI.$("#pl-t").value, gi = AAI.clear(AAI.$("#pl-in")), go = AAI.clear(AAI.$("#pl-out")), cls = ["hi", "hi2", "hi2", "hi"], txt = [];
+      M.forEach(function (r, i) { r.forEach(function (v, j) { var q = Math.floor(i / 2) * 2 + Math.floor(j / 2), inp = AAI.el("input", { type: "number", value: v, "aria-label": "row " + (i + 1) + " col " + (j + 1), style: "width:44px;border:none;background:transparent;text-align:center;color:inherit;font:inherit" }); inp.addEventListener("input", function () { M[i][j] = +inp.value || 0; draw2(); }); gi.appendChild(AAI.el("div", { class: cls[q], style: "width:46px" }, [inp])); }); });
+      draw2(); }
+    function draw2() { var t = AAI.$("#pl-t").value, go = AAI.clear(AAI.$("#pl-out")), cls = ["hi", "hi2", "hi2", "hi"], txt = [];
+      for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) { var w = [M[2 * a][2 * b], M[2 * a][2 * b + 1], M[2 * a + 1][2 * b], M[2 * a + 1][2 * b + 1]], v = t === "max" ? Math.max.apply(null, w) : w.reduce(function (x, y) { return x + y; }, 0) / 4; go.appendChild(AAI.el("div", { class: cls[a * 2 + b], style: "width:58px", text: +v.toFixed(2) })); txt.push(t === "max" ? "max(" + w.join(", ") + ") = " + v : "(" + w.join(" + ") + ")/4 = " + +v.toFixed(2)); }
+      AAI.live(W, txt.join(" · ")); }
+    AAI.$("#pl-t").addEventListener("change", draw2); AAI.$("#pl-lec").addEventListener("click", function () { load(31); }); AAI.$("#pl-tut").addEventListener("click", function () { load(29); }); load(31); })();
+
+  // ---- receptive field ----
+  (function () { var W = AAI.$("#w-rf"), svg = AAI.$("#rf-svg");
+    function d() { var n = +AAI.$("#rf-n").value, k = +AAI.$("#rf-k").value, C = +AAI.$("#rf-c").value; AAI.$("#rf-nv").textContent = n; var rf = 1 + n * (k - 1); AAI.clear(svg);
+      for (var i = 0; i < Math.min(rf, 29); i++) AAI.svg("rect", { x: 20 + i * 18, y: 70, width: 16, height: 16, rx: 2, class: "node visited" }, svg);
+      for (var l = 1; l <= n; l++) { var span = 1 + (n - l) * (k - 1), off = (Math.min(rf, 29) - span) / 2; for (var j = 0; j < span && j < 29; j++) AAI.svg("rect", { x: 20 + (off + j) * 18, y: 70 - l * 11, width: 16, height: 8, rx: 2, class: l === n ? "c2" : "c1", opacity: 0.6 }, svg); }
+      AAI.svg("text", { x: 20, y: 108, text: "input pixels seen by one unit in layer " + n + ": " + rf + " × " + rf }, svg);
+      var stack = n * k * k * C * C, single = rf * rf * C * C;
+      AAI.live(W, n + " stacked " + k + "×" + k + " layers → receptive field <b>" + rf + " × " + rf + "</b>. Weights with " + C + " in/out channels: stack " + n + "×" + k + "²×" + C + "² = <b>" + stack.toLocaleString() + "</b> vs one " + rf + "×" + rf + " layer " + rf + "²×" + C + "² = <b>" + single.toLocaleString() + "</b>" + (stack < single ? " (" + (single / stack).toFixed(1) + "× more)." : ".")); }
+    ["#rf-n", "#rf-k", "#rf-c"].forEach(function (id) { AAI.$(id).addEventListener("input", d); AAI.$(id).addEventListener("change", d); }); d(); })();
+
+  // ---- mobilenet ----
+  (function () { var W = AAI.$("#w-mob");
+    function d() { var ci = +AAI.$("#mb-i").value, co = +AAI.$("#mb-o").value, k = +AAI.$("#mb-k").value, std = k * k * ci * co, dw = k * k * ci, pw = ci * co, t = AAI.clear(AAI.$("#mb-t"));
+      [["Convolution", "Filter weights"], ["Standard " + k + "×" + k, std], ["Depthwise " + k + "×" + k + " (one filter per input channel)", dw], ["Pointwise 1×1 (mixes channels)", pw], ["Depthwise + pointwise", dw + pw]].forEach(function (r, i) { t.appendChild(AAI.el("tr", {}, r.map(function (v, j) { return AAI.el(i ? "td" : "th", { class: j ? "num" : "", text: typeof v === "number" ? v.toLocaleString() : v }); }))); });
+      AAI.live(W, "Savings: " + std.toLocaleString() + " / " + (dw + pw).toLocaleString() + " = <b>" + (std / (dw + pw)).toFixed(1) + "× fewer</b> weights (and multiply-adds per output position)."); }
+    ["#mb-i", "#mb-o", "#mb-k"].forEach(function (id) { AAI.$(id).addEventListener("input", d); }); d(); })();
+});
+</script>
+</main>
+</body>
+</html>

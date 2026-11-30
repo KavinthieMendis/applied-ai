@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 10 · LLMs &amp; Generative AI — explained simply</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="10" data-kind="explained">
+<main class="content">
+<p class="tag">Week 10 · Generative AI and Large Language Models · Dr Ester Bonmati</p>
+<h1>LLMs &amp; generative AI, explained simply</h1>
+<p class="lede">What happens between your question and the answer: tokens, next-token probabilities, sampling, embeddings, position, attention and the Transformer; how models are trained; image generators (VAE, GAN, diffusion); and why fluent isn't the same as true.</p>
+<p class="small muted">Source: <code>weeks/week-10-llms-generative-ai/lecture/Lecture-10-LLMs-and-Generative-AI.pdf</code>. Learning outcomes: explain tokenisation; describe how an LLM generates one token at a time; explain the Transformer conceptually; describe image-generation model types; understand prompt engineering; evaluate outputs critically (errors, bias, privacy, trust). Numbers marked “illustrative” are the lecture's toy values, not real model weights.</p>
+
+<div class="callout analogy"><b>The analogy for this page: the world's most-read autocomplete</b>
+<p>Your phone keyboard suggests the next word. Now imagine an autocomplete that has read a large fraction of the internet and books, can look back over everything written so far to decide what matters, and is asked to keep going one word-piece at a time until the answer is done. That's an LLM. It doesn't look answers up; it <b>predicts what text plausibly comes next</b>.</p></div>
+
+<h2 id="genai">1. What is generative AI?</h2>
+<p><b>Generative AI</b> is any model that <b>produces new content</b> (text, images, audio, video, code, molecules) rather than only labelling or predicting something about its input. The term describes what the system <i>does</i>, not a specific architecture. Most modern GenAI uses deep neural networks. <b>LLMs are one type of generative AI.</b> Examples from the lecture: GitHub Copilot (code), Google Flow music, image and video generators.</p>
+<div class="tablewrap"><table><tr><th>Year</th><th>Model family</th><th>Core idea</th><th>Typical output</th></tr>
+<tr><td>2013</td><td>VAE</td><td>Compress to a small space, then decode</td><td>Images, voice</td></tr>
+<tr><td>2014</td><td>GAN</td><td>Two networks competing with each other</td><td>Images</td></tr>
+<tr><td>2017</td><td>Transformer</td><td>Attention over a sequence</td><td>Text, audio</td></tr>
+<tr><td>2020</td><td>Diffusion</td><td>Add noise, learn to remove it step by step</td><td>Images, audio, video</td></tr></table></div>
+
+<h2 id="next-token">2. Where does the answer come from? Next-token prediction</h2>
+<div class="mcq" data-answer="3"><p class="q">When you ask ChatGPT “What is a neural network?”, where does the answer come from? (lecture poll)</p>
+<ol><li>Looked up in a stored database of answers</li><li>Found by a live web search</li><li>Produced by rules that programmers wrote</li><li>Generated token by token from learned patterns</li></ol>
+<p class="mcq-explain">An LLM learns P(next token | text so far) from huge amounts of unlabelled text. An answer is many next-token predictions in a loop, newly generated rather than retrieved. (Some products add web search on top, which is “grounding”, section 8.)</p></div>
+<p>Imagine reading every page that describes neural networks and noting the word after “Neural networks are a type of”. You'd build a probability table: <b>machine 50%, model 25%, artificial 24%, other 1%</b>. Pick a word, append it, and repeat: after “…a type of machine” comes “learning” (99%); after “…machine learning” comes “model” (60%), “algorithm” (30%) or “that” (10%)… until the model decides to stop.</p>
+<p>This is <b>week 8's softmax with more classes</b>: instead of 2 classes (cat 0.73 / dog 0.27), there is one class per token in the vocabulary (typically tens of thousands to a few hundred thousand). <b>An LLM is a classifier over its vocabulary, run in a loop.</b></p>
+<figure class="widget" id="w-gen">
+  <figcaption class="w-title">Generate text one token at a time</figcaption>
+  <div class="controls"><label>Temperature <input type="range" id="gn-t" min="0" max="2" step="0.05" value="1"> <span id="gn-tv"></span></label><label>Random seed <input type="number" id="gn-seed" value="1" min="1" style="width:64px"></label></div>
+  <div class="controls"><button class="btn" type="button" id="gn-step">Next token ▶</button><button class="btn ghost" type="button" id="gn-all">Finish the sentence</button><button class="btn ghost" type="button" id="gn-r">Restart (same seed)</button><button class="btn ghost" type="button" id="gn-new">Ask again (new seed)</button></div>
+  <p id="gn-text" style="font-size:1.15rem;padding:10px 14px;background:var(--surface-2);border-radius:8px;min-height:2em"></p>
+  <svg class="viz" id="gn-svg" viewBox="0 0 560 170" role="img" aria-label="Probability of each candidate next token"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the first table is the lecture's (machine 50, model 25, artificial 24, other 1); the rest of this tiny “model” is invented to keep the demo going. <b>Temperature 0</b> always picks the most likely token (greedy): the same answer every time, but flat and repetitive. Higher temperature flattens the distribution so less likely tokens get picked more often. That's why the same prompt gives different answers (the lecture's “did you and your neighbour get the same answer?”). Press “Ask again” a few times.</p>
+</figure>
+<div class="callout recap"><b>Recap</b><p>An LLM's one job is estimating the probability of the next token. An answer = sample a token, append it, repeat. Sampling (not always taking the top token) makes outputs varied and less repetitive, and also different each time.</p></div>
+
+<h2 id="tokens">3. Tokens: how a network reads words</h2>
+<p>Networks need numbers, so text is split into <b>tokens</b> and each token gets an <b>ID</b> (its position in the vocabulary). Why pieces of words?</p>
+<div class="tablewrap"><table><tr><th>Unit</th><th>Vocabulary</th><th>Sequence length</th><th>Problem</th></tr>
+<tr><td>Characters</td><td>tiny</td><td>very long</td><td>each symbol carries little meaning</td></tr>
+<tr><td>Whole words</td><td>huge</td><td>short</td><td>a new word, name or typo has no entry</td></tr>
+<tr><td><b>Pieces of words</b></td><td>moderate</td><td>moderate</td><td>the splitting rule has to be learned</td></tr></table></div>
+<figure class="widget" id="w-tok">
+  <figcaption class="w-title">A toy tokeniser</figcaption>
+  <div class="controls"><label>Text <input type="text" id="tk-in" size="48" value="Neural networks are a type of machine learning model."></label></div>
+  <div class="controls small">Try: <button class="pill" type="button" data-t="Tokenisation is surprisingly learnable.">a long word</button><button class="pill" type="button" data-t="How many r's are in strawberry?">counting letters</button><button class="pill" type="button" data-t="What is 1234567 + 7654321?">long numbers</button><button class="pill" type="button" data-t="Dr Bonmati's lectureeee">typo / name</button></div>
+  <div id="tk-out" style="display:flex;flex-wrap:wrap;gap:4px;margin:8px 0"></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the leading space (·) is part of the token. Common words are one token; rare words, names and typos break into several pieces; long numbers split into chunks. The model sees <b>IDs, not letters</b>, which is why spelling and letter-counting tasks can be hard, arithmetic on long numbers is awkward, and <b>context windows and usage limits are counted in tokens, not words</b>. The vocabulary and IDs here are invented (the lecture's first IDs are shown for its example sentence); real tokenisers differ.</p>
+</figure>
+
+<h2 id="embed">4. Embeddings: meaning as geometry</h2>
+<p>Each token ID selects a row of an <b>embedding table</b>: a learned vector (real models use hundreds to thousands of numbers per token). The rows are <b>parameters</b>, trained by gradient descent like any week-8 weight. After training, tokens used in similar contexts end up with <b>nearby vectors</b> (network ≈ model ≈ algorithm; cat ≈ dog ≈ kitten; car ≈ truck ≈ bicycle).</p>
+<p>Similarity is arithmetic: the <b>dot product</b> a · b = a₁b₁ + a₂b₂ + … is large and positive when vectors point the same way, and negative when roughly opposite. <b>Attention uses this operation next.</b></p>
+<figure class="widget" id="w-emb">
+  <figcaption class="w-title">Compare two embeddings</figcaption>
+  <div class="controls"><label>Token A <select id="em-a"></select></label><label>Token B <select id="em-b"></select></label></div>
+  <svg class="viz" id="em-svg" viewBox="0 0 420 320" style="max-width:460px" role="img" aria-label="2-D embedding space"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> with the lecture's vectors, network · model = 0.9×0.8 + 0.8×0.9 = <b>1.44</b> (similar), network · car = <b>−0.63</b> (unrelated, roughly opposite), car · truck = <b>0.74</b>. Real embeddings have hundreds of dimensions; 2-D is only for drawing. All vectors are illustrative.</p>
+</figure>
+
+<h2 id="position">5. Position: does attention know the order?</h2>
+<p>“dog bites man” and “man bites dog” contain the same tokens with very different meanings. Attention compares vectors, and a token's embedding is the same wherever it appears, so <b>without position information the tokens are an unordered set</b>. Fix: <b>add a position vector</b> to each token embedding before the first Transformer block.</p>
+<figure class="widget" id="w-pos">
+  <figcaption class="w-title">Add the position</figcaption>
+  <div class="controls"><label>Sentence <select id="ps-s"><option value="dog bites man">dog bites man</option><option value="man bites dog">man bites dog</option></select></label><label><input type="checkbox" id="ps-on" checked> add position vectors</label></div>
+  <div class="tablewrap"><table id="ps-t" class="small"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> lecture numbers: “dog” = (0.8, 0.9, 0.1); at position 1 it becomes (0.8, 1.0, 0.1), at position 3 (0.9, 1.2, 0.1). Untick “add position” and the two sentences produce the <i>same set</i> of input vectors; tick it and they differ. Same token, different position, different input. Values for “bites” and “man” are made up.</p>
+</figure>
+
+<h2 id="attention">6. Self-attention and the Transformer</h2>
+<p><b>Self-attention</b> relates every token to every other token: for each token, “which words help me understand this one?” It compares the token with every other token (dot products, then a softmax into weights) and pulls in information from the most relevant ones. Real models do this in <b>many layers and many “heads”</b> in parallel.</p>
+<figure class="widget" id="w-att">
+  <figcaption class="w-title">Which words help to read “model”?</figcaption>
+  <div class="controls"><span class="small muted">Click a word to see what it attends to:</span></div>
+  <div id="at-words" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"></div>
+  <svg class="viz" id="at-svg" viewBox="0 0 560 140" role="img" aria-label="Attention weights from the selected word to every word"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> “model” pulls most from “networks”, “machine” and “learning”, the words that tell you <i>what kind</i> of model. Weights are a softmax, so each row sums to 1. Illustrative: computed from small made-up vectors, as in the lecture's illustrative slide.</p>
+</figure>
+<p><b>The Transformer</b> (2017) processes all positions at once and lets them look at each other. The original design has <b>encoder layers</b> (read the input) and <b>decoder layers</b> (produce output). Translating “I am a student” → “Soy un estudiante”, the decoder starts from &lt;Start&gt;, predicts “Soy”, feeds it back, predicts “un”, and so on: the same next-token loop. Chat LLMs stack dozens of decoder-style <b>Transformer blocks</b>.</p>
+<p><b>The whole pipeline:</b> text → <b>tokenisation</b> → <b>embedding</b> + <b>position</b> → stacked Transformer blocks (attention moves information between tokens) → <b>probabilities</b> for the next token → pick one → repeat.</p>
+
+<h2 id="training">7. How LLMs are trained</h2>
+<p>The <b>week-8 loop</b>, at enormous scale: <b>1 predict</b> (show text; output a probability for every possible next token) → <b>2 compare</b> with the token that actually came next (the loss) → <b>3 adjust</b> weights by backpropagation and gradient descent → <b>4 repeat</b> over a huge amount of text. No hand-labelling is needed: the next token <i>is</i> the label. What changes from week 8 is the scale, the data and the architecture.</p>
+<div class="tablewrap"><table><tr><th>Stage</th><th>Data</th><th>Training signal</th><th>What changes</th></tr>
+<tr><td><b>Pretraining</b></td><td>Huge text collections</td><td>Next-token prediction</td><td>Language and world knowledge, as it appears in text</td></tr>
+<tr><td><b>Instruction tuning</b> (fine-tuning)</td><td>Instruction → good response pairs</td><td>Same loss, new data (supervised)</td><td>The format of following instructions</td></tr>
+<tr><td><b>Preference tuning</b> (fine-tuning)</td><td>Comparisons between responses</td><td>Adjust towards responses people rate higher (e.g. RLHF)</td><td>What people prefer to read</td></tr></table></div>
+<p class="small muted">Details vary between models and are often not published. The lecture's “kind vs rude prompt” class experiment explores how alignment shapes replies: assistants are trained to respond politely and acceptably even to rude prompts.</p>
+<p><b>Transfer learning</b>: we rarely train from scratch. Train a <b>base model</b> on large data (text, images, audio), then <b>adapt</b> it by continuing training on smaller, specific data (e.g. GPT → ChatGPT). Uses: information extraction, image captioning, question answering, sentiment analysis.</p>
+<div class="callout recap"><b>What to remember (lecture)</b><ol>
+<li>An LLM is a next-token predictor: text → tokens → vectors → Transformer → probabilities → token, in a loop.</li>
+<li>Attention moves information between tokens; dozens of stacked blocks build rich representations.</li>
+<li>What it learned lives in billions of weights, not in a database of answers.</li>
+<li>Pretraining gives broad knowledge of language; fine-tuning and alignment turn it into an assistant.</li>
+<li>Every answer is sampled from a distribution: <b>fluent is not the same as true. Verify.</b></li>
+<li>ChatGPT and Claude share these principles; they differ in data, training, alignment and product, much of which isn't public.</li></ol></div>
+
+<h2 id="correct">8. Is AI always correct?</h2>
+<p>In April 2023 a Westminster lecturer asked ChatGPT “Who is Dr David C. Gaze?” and got a confident, detailed biography: Warwick degree, PhD, Nottingham postdoc, Berkeley research. It was invented. <b>Why plausible but wrong?</b></p>
+<ol><li><b>Trained to continue plausibly</b>: a biography-shaped sentence is a likely continuation, true or not.</li><li><b>Style is easy, rare facts are thin</b>: little text exists about most people, so style fills the gap.</li><li><b>No check against the world</b>: the computation never compares an answer with a source.</li></ol>
+<p><b>How to check a claim:</b> 1 find a primary source · 2 find a second, independent source · 3 check the date · 4 ask whether the model could know this at all · 5 record who is accountable for the claim you use. <b>Grounding</b> helps: the system searches or retrieves documents, adds them to the context, and the model writes an answer with sources, <i>which you then open</i>.</p>
+<h3>Limitations are consequences of the mechanism, not bugs</h3>
+<div class="tablewrap"><table><tr><th>Limitation</th><th>Why it happens</th></tr>
+<tr><td>Knowledge cut-off</td><td>Weights are frozen after training; later events are unknown unless a tool supplies them</td></tr>
+<tr><td>Bias</td><td>It learns the statistics of its data, including stereotypes and skewed coverage</td></tr>
+<tr><td>Prompt sensitivity</td><td>Different wording means different tokens, different conditioning, different answers</td></tr>
+<tr><td>Context limits</td><td>A finite window; details in the middle of long inputs are used less reliably</td></tr>
+<tr><td>Reasoning limits</td><td>Fixed computation per token; multi-step problems need intermediate tokens; tokens hide letters, so counting letters is hard</td></tr>
+<tr><td>Sycophancy</td><td>Preference training can reward agreeing with the user over correcting them</td></tr></table></div>
+<figure class="widget" id="w-myth">
+  <figcaption class="w-title">Myth or reality? (lecture quiz)</figcaption>
+  <div id="my-box"></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> each “reality” follows from the mechanism: sampling (different answers), conditioning on the context (earlier text matters), next-token pretraining. Each “myth” confuses fluency or chatting with truth or learning.</p>
+</figure>
+
+<h2 id="images">9. Generating images: VAE, GAN, diffusion</h2>
+<ul>
+  <li><b>Variational autoencoder (VAE)</b>: an <b>encoder</b> compresses the input into a small <b>latent space</b> (a Gaussian probability distribution) and a <b>decoder</b> reconstructs it. Training makes the output similar to the input. To generate, sample a new point in latent space and decode it.</li>
+  <li><b>Generative adversarial network (GAN)</b>: a <b>generator</b> turns random noise into fake images; a <b>discriminator</b> tries to tell fake from real. They compete (a zero-sum game, week 3!), trained until the discriminator can't tell the difference. The result matches the training set's statistics (e.g. new faces).</li>
+  <li><b>Diffusion</b> (state of the art): <b>forward</b> process adds a little Gaussian noise over many steps until the image is pure noise; the network learns the <b>reverse</b>: start from random noise and remove a bit at each step until a clear image appears (guided by your text prompt).</li>
+</ul>
+<figure class="widget" id="w-diff">
+  <figcaption class="w-title">Diffusion: noising forwards, denoising backwards</figcaption>
+  <div class="controls"><label>Diffusion step t <input type="range" id="df-t" min="0" max="50" value="0"> <span id="df-tv"></span></label><button class="btn ghost" type="button" id="df-play">Play reverse (denoise)</button></div>
+  <svg class="viz" id="df-svg" viewBox="0 0 200 200" style="max-width:240px;image-rendering:pixelated" role="img" aria-label="A 16 by 16 pixel image becoming noise"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> slide right to run the forward process: each step mixes in a little noise until nothing of the picture is left (t = 50). Training teaches a network to predict the noise at each step, so it can run the process <b>backwards</b> from fresh random noise. Here the reverse is faked by replaying the same noise, so it's only illustrative; a real model generates a <i>new</i> image.</p>
+</figure>
+<p>The lecture's examples (images of a real vice-chancellor or the King cycling with coffee; “Human or AI?”) raise the same questions as text: realistic fakes of real people, consent and misinformation.</p>
+
+<h2 id="prompting">10. Prompt engineering</h2>
+<p>Knowing how the model works tells you what a good input looks like: it conditions on <i>all</i> the tokens in the context.</p>
+<div class="tablewrap"><table><tr><th>Mistake</th><th>Instead</th><th>Why (mechanism)</th></tr>
+<tr><td>Mixing topics in one chat session</td><td>Open a new session</td><td>Earlier text keeps conditioning later answers</td></tr>
+<tr><td>Too many instructions in one prompt</td><td>Ask one instruction after another</td><td>Long, tangled contexts are followed less reliably</td></tr>
+<tr><td>No context</td><td>Add information (“I'm a computer science student and…”)</td><td>More relevant tokens give a better-conditioned distribution</td></tr></table></div>
+<p><b>Human–AI teaming (HAIT)</b>: treat AI as more than a tool, as a team member, combining human and AI capabilities towards shared goals (Berretta et al., 2023).</p>
+
+<h2 id="ethics">11. Ethics and risks</h2>
+<div class="tablewrap"><table><tr><th>Risk</th><th>Lecture's point</th></tr>
+<tr><td>Bias</td><td>Comes from patterns in the data and from design choices. “Why not just remove bias from the data?” The data is enormous and bias is subtle and contested (Bender, Gebru et al., <i>On the Dangers of Stochastic Parrots</i>, 2021). Facial recognition was found less accurate for people of colour, especially women (Buolamwini &amp; Gebru, 2018).</td></tr>
+<tr><td>Privacy</td><td>Storage and training use vary by provider, plan and settings</td></tr>
+<tr><td>Copyright</td><td>Contested; differs between jurisdictions</td></tr>
+<tr><td>Academic integrity</td><td>Follow the University's guidance; don't present AI output as your own work or generate fake data</td></tr>
+<tr><td>Energy</td><td>Estimates vary widely; state the uncertainty</td></tr>
+<tr><td>Over-reliance</td><td>Fluent output invites trust it hasn't earned</td></tr></table></div>
+<div class="callout recap"><b>Recap</b><p>“The AI we have today is the worst we will ever have.” It keeps improving, but the mechanism (sampling plausible continuations) means you must always verify, consider bias and privacy, and stay accountable for what you use.</p></div>
+
+<script>
+AAI.ready(function () {
+  // ---- generator ----
+  (function () {
+    var W = AAI.$("#w-gen"), svg = AAI.$("#gn-svg"), START = "Neural networks are a type of";
+    var LM = {
+      "of": [["machine", 0.50], ["model", 0.25], ["artificial", 0.24], ["algorithm", 0.01]],
+      "machine": [["learning", 0.99], ["where", 0.01]],
+      "learning": [["model", 0.60], ["algorithm", 0.30], ["that", 0.10]],
+      "artificial": [["intelligence", 0.97], ["neuron", 0.03]],
+      "intelligence": [["model", 0.5], ["that", 0.3], [".", 0.2]],
+      "model": [[".", 0.6], ["that", 0.3], ["inspired", 0.1]],
+      "algorithm": [[".", 0.7], ["that", 0.3]],
+      "neuron": [["model", 0.6], [".", 0.4]],
+      "that": [["learns", 0.6], ["recognises", 0.25], ["predicts", 0.15]],
+      "learns": [["patterns", 0.7], ["from", 0.3]],
+      "recognises": [["patterns", 0.9], ["images", 0.1]],
+      "predicts": [["outputs", 0.6], ["patterns", 0.4]],
+      "from": [["data", 0.9], ["examples", 0.1]],
+      "patterns": [["from", 0.5], [".", 0.5]], "images": [[".", 1]], "outputs": [[".", 1]], "data": [[".", 1]], "examples": [[".", 1]],
+      "inspired": [["by", 1]], "by": [["the", 1]], "the": [["brain", 1]], "brain": [[".", 1]],
+      "where": [["data", 1]]
+    };
+    var words, rnd;
+    function dist(last, T) { var d = LM[last] || [[".", 1]]; if (T <= 0.001) { var mx = Math.max.apply(null, d.map(function (x) { return x[1]; })); return d.map(function (x) { return [x[0], x[1] === mx ? 1 : 0, x[1]]; }); }
+      var lg = d.map(function (x) { return Math.log(x[1]) / T; }), m = Math.max.apply(null, lg), ex = lg.map(function (v) { return Math.exp(v - m); }), s = ex.reduce(function (a, b) { return a + b; }, 0); return d.map(function (x, i) { return [x[0], ex[i] / s, x[1]]; }); }
+    function done() { return words[words.length - 1] === "." || words.length > 20; }
+    function reset() { words = START.split(" "); rnd = AAI.rng(+AAI.$("#gn-seed").value || 1); draw(null); }
+    function step() { if (done()) return; var d = dist(words[words.length - 1], +AAI.$("#gn-t").value), r = rnd(), acc = 0, pick = d[d.length - 1][0]; for (var i = 0; i < d.length; i++) { acc += d[i][1]; if (r < acc) { pick = d[i][0]; break; } } words.push(pick); draw(pick); }
+    function draw(pick) { AAI.$("#gn-tv").textContent = (+AAI.$("#gn-t").value).toFixed(2);
+      var t = AAI.$("#gn-text"); t.innerHTML = START + "<b>" + words.slice(START.split(" ").length).map(function (w) { return w === "." ? "." : " " + w; }).join("") + "</b>" + (done() ? "" : " ▍");
+      AAI.clear(svg); var last = words[words.length - 1];
+      if (done()) { AAI.svg("text", { x: 10, y: 30, class: "ink", text: "Generation stopped (end-of-sentence token “.”)." }, svg); }
+      else { var d = dist(last, +AAI.$("#gn-t").value), x = AAI.scale(0, 1, 120, 540); AAI.svg("text", { x: 10, y: 14, text: "P(next token | “…" + last + "”) at this temperature (lecture/base probability in brackets)" }, svg);
+        d.forEach(function (r, i) { var y = 26 + i * 28; AAI.svg("text", { x: 112, y: y + 15, "text-anchor": "end", class: "ink", text: r[0] }, svg); AAI.svg("rect", { x: 120, y: y, width: 420, height: 20, rx: 4, style: "fill:var(--surface-2)" }, svg); AAI.svg("rect", { x: 120, y: y, width: Math.max(1, x(r[1]) - 120), height: 20, rx: 4, class: "c1" }, svg); AAI.svg("text", { x: 126, y: y + 15, class: r[1] > 0.15 ? "on-accent" : "ink", text: (100 * r[1]).toFixed(1) + "%  (" + Math.round(100 * r[2]) + "%)" }, svg); }); }
+      AAI.live(W, pick ? "Sampled “<b>" + pick + "</b>” (seed " + AAI.$("#gn-seed").value + ")." + (done() ? " Done: " + (words.length - START.split(" ").length) + " tokens generated." : "") : "Prompt: “" + START + "”. Press <b>Next token</b>."); AAI.$("#gn-step").disabled = done(); }
+    AAI.$("#gn-step").addEventListener("click", step); AAI.$("#gn-all").addEventListener("click", function () { while (!done()) step(); });
+    AAI.$("#gn-r").addEventListener("click", reset); AAI.$("#gn-new").addEventListener("click", function () { AAI.$("#gn-seed").value = (+AAI.$("#gn-seed").value || 1) + 1; reset(); while (!done()) step(); });
+    AAI.$("#gn-t").addEventListener("input", function () { draw(null); }); AAI.$("#gn-seed").addEventListener("change", reset); reset();
+  })();
+
+  // ---- tokeniser ----
+  (function () {
+    var W = AAI.$("#w-tok"), box = AAI.$("#tk-out");
+    var known = { "Neural": 47291, "·networks": 7686, "·are": 389, "·a": 257, "·type": 2099, "·of": 286, "·machine": 4572, "·learning": 4673, "·model": 2746, ".": 13 };
+    var V = ["·tokenisation", "·is", "·in", "·are", "·a", "·an", "·the", "·of", "·to", "·and", "·what", "·how", "·many", "·type", "·model", "·machine", "·learn", "·learning", "·network", "·networks", "·neural", "·surpris", "·straw", "berry", "ing", "ly", "able", "isation", "·token", "·lecture", "·dr", "·bon", "mat", "i", "'s", "·r", "'", "·+", "123", "456", "765", "432", "7", "1", "?", ".", "eee", "e", "Neural", "What", "How", "Token", "Dr", "·", "·What", "·How"];
+    var ids = {}; V.forEach(function (v, i) { ids[v] = known[v] || 1000 + i * 37; }); Object.keys(known).forEach(function (k) { ids[k] = known[k]; });
+    // greedy longest match against the toy vocabulary; unknown characters become single-character tokens
+    function tok(s) {
+      var out = [], i = 0, t = s.replace(/ /g, "·");
+      while (i < t.length) {
+        var best = null;
+        for (var L = Math.min(14, t.length - i); L >= 1 && !best; L--) {
+          var piece = t.substr(i, L), key = ids[piece] !== undefined ? piece : (ids[piece.toLowerCase()] !== undefined ? piece.toLowerCase() : null);
+          if (key !== null) best = [piece, ids[key]];
+        }
+        if (!best) best = [t[i], 50000 + t.charCodeAt(i)];
+        out.push(best); i += best[0].length;
+      }
+      return out;
+    }
+    function run() { var s = AAI.$("#tk-in").value, T = tok(s); AAI.clear(box);
+      T.forEach(function (p, i) { box.appendChild(AAI.el("span", { class: "pill", style: "border-color:var(--s" + ((i % 3) + 1) + ")", title: "id " + p[1], html: "<code>" + p[0].replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</code> <span class='small muted'>" + p[1] + "</span>" })); });
+      var words = (s.match(/\S+/g) || []).length; AAI.live(W, "<b>" + T.length + " tokens</b> for " + words + " words and " + s.length + " characters."); }
+    AAI.$$("#w-tok [data-t]").forEach(function (b) { b.addEventListener("click", function () { AAI.$("#tk-in").value = b.getAttribute("data-t"); run(); }); });
+    AAI.$("#tk-in").addEventListener("input", run); run();
+  })();
+
+  // ---- embeddings ----
+  (function () {
+    var W = AAI.$("#w-emb"), svg = AAI.$("#em-svg");
+    var E = { network: [0.9, 0.8], model: [0.8, 0.9], algorithm: [0.95, 0.6], car: [0.1, -0.9], truck: [0.2, -0.8], bicycle: [0.35, -0.65], cat: [-0.8, 0.3], dog: [-0.75, 0.15], kitten: [-0.9, 0.4], banana: [-0.3, -0.75], apple: [-0.45, -0.6] };
+    var a = AAI.$("#em-a"), b = AAI.$("#em-b"); Object.keys(E).forEach(function (k) { a.appendChild(AAI.el("option", { value: k, text: k })); b.appendChild(AAI.el("option", { value: k, text: k })); }); a.value = "network"; b.value = "model";
+    function draw() { var va = E[a.value], vb = E[b.value]; AAI.clear(svg); var ax = AAI.axes(svg, { x0: -1.1, x1: 1.1, y0: -1.1, y1: 1.1, left: 30, right: 10, top: 10, bottom: 26, width: 420, height: 320, xticks: [-1, 0, 1], yticks: [-1, 0, 1], xlabel: "dim 1", ylabel: "dim 2" });
+      [[va, "l1", a.value], [vb, "l2", b.value]].forEach(function (v) { AAI.svg("line", { x1: ax.x(0), y1: ax.y(0), x2: ax.x(v[0][0]), y2: ax.y(v[0][1]), class: "line " + v[1], style: "stroke-width:3" }, svg); });
+      Object.keys(E).forEach(function (k) { var v = E[k], on = k === a.value || k === b.value; AAI.svg("circle", { cx: ax.x(v[0]), cy: ax.y(v[1]), r: on ? 6 : 4, class: "dot " + (k === a.value ? "c1" : k === b.value ? "c2" : ""), style: on ? "" : "fill:var(--ink-3)" }, svg); AAI.svg("text", { x: ax.x(v[0]) + 7, y: ax.y(v[1]) - 5, class: on ? "ink" : "", text: k }, svg); });
+      var dot = va[0] * vb[0] + va[1] * vb[1], cos = dot / (Math.hypot(va[0], va[1]) * Math.hypot(vb[0], vb[1]));
+      AAI.live(W, a.value + " · " + b.value + " = " + va[0] + "×" + vb[0] + " + " + va[1] + "×" + vb[1] + " = <b>" + AAI.fmt(dot, 2) + "</b> (cosine similarity " + AAI.fmt(cos, 2) + ": " + (cos > 0.7 ? "pointing the same way, similar" : cos < -0.2 ? "roughly opposite, unrelated" : "fairly unrelated") + ")."); }
+    a.addEventListener("change", draw); b.addEventListener("change", draw); draw();
+  })();
+
+  // ---- position ----
+  (function () {
+    var W = AAI.$("#w-pos"), TE = { dog: [0.8, 0.9, 0.1], bites: [0.3, -0.2, 0.7], man: [0.7, 0.6, 0.2] }, PE = [[0, 0.1, 0], [0.05, 0.2, 0], [0.1, 0.3, 0]];
+    function f(v) { return "(" + v.map(function (x) { return x.toFixed(2).replace(/0$/, ""); }).join(", ") + ")"; }
+    function draw() { var s = AAI.$("#ps-s").value.split(" "), on = AAI.$("#ps-on").checked, t = AAI.clear(AAI.$("#ps-t")), outs = [];
+      t.appendChild(AAI.el("tr", {}, ["Position", "Token", "Token embedding", "+ position vector", "= input to Transformer"].map(function (h) { return AAI.el("th", { text: h }); })));
+      s.forEach(function (w, i) { var p = on ? PE[i] : [0, 0, 0], o = TE[w].map(function (x, k) { return x + p[k]; }); outs.push(f(o)); t.appendChild(AAI.el("tr", {}, [i + 1, w, f(TE[w]), on ? f(PE[i]) : "—", f(o)].map(function (v) { return AAI.el("td", { text: v }); }))); });
+      var other = AAI.$("#ps-s").value === "dog bites man" ? ["man", "bites", "dog"] : ["dog", "bites", "man"], oo = other.map(function (w, i) { var p = on ? PE[i] : [0, 0, 0]; return f(TE[w].map(function (x, k) { return x + p[k]; })); });
+      var same = outs.slice().sort().join() === oo.slice().sort().join();
+      AAI.live(W, same ? "<span class='no'>Without position</span>, “dog bites man” and “man bites dog” give exactly the same <i>set</i> of vectors, so attention can't tell them apart." : "<span class='ok'>With position</span>, the sets differ: “dog” at position 1 is " + f(TE.dog.map(function (x, k) { return x + PE[0][k]; })) + " but at position 3 is " + f(TE.dog.map(function (x, k) { return x + PE[2][k]; })) + "."); }
+    AAI.$("#ps-s").addEventListener("change", draw); AAI.$("#ps-on").addEventListener("change", draw); draw();
+  })();
+
+  // ---- attention ----
+  (function () {
+    var W = AAI.$("#w-att"), svg = AAI.$("#at-svg"), box = AAI.$("#at-words"), S = ["Neural", "networks", "are", "a", "type", "of", "machine", "learning", "model"];
+    var V = [[1, 0.2, 0, 0.6], [1, 0.3, 0, 0.9], [0, 0, 1, 0], [0, 0, 0.8, 0.1], [0.3, 0.2, 0.4, 0.5], [0, 0, 0.9, 0], [0.9, 1, 0, 0.6], [0.8, 1, 0, 0.7], [0.9, 0.8, 0.1, 1]], sel = 8;
+    function draw() { var q = V[sel], sc = V.map(function (k) { return 2.2 * (q[0] * k[0] + q[1] * k[1] + q[2] * k[2] + q[3] * k[3]); }), m = Math.max.apply(null, sc), ex = sc.map(function (v) { return Math.exp(v - m); }), s = ex.reduce(function (a, b) { return a + b; }, 0), wts = ex.map(function (v) { return v / s; });
+      AAI.$$("button", box).forEach(function (b, i) { b.classList.toggle("on", i === sel); b.setAttribute("aria-pressed", i === sel); });
+      AAI.clear(svg); var bw = 560 / S.length, mx = Math.max.apply(null, wts);
+      S.forEach(function (w, i) { var h = 90 * wts[i] / mx; AAI.svg("rect", { x: i * bw + 6, y: 100 - h, width: bw - 12, height: h, rx: 4, class: "c1", opacity: 0.35 + 0.65 * wts[i] / mx }, svg); AAI.svg("text", { x: i * bw + bw / 2, y: 96 - h, "text-anchor": "middle", text: wts[i].toFixed(2) }, svg); AAI.svg("text", { x: i * bw + bw / 2, y: 120, "text-anchor": "middle", class: "ink", text: w }, svg); });
+      var top = wts.map(function (v, i) { return [v, S[i]]; }).filter(function (p, i) { return i !== sel; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 3).map(function (p) { return p[1] + " " + p[0].toFixed(2); });
+      AAI.live(W, "“" + S[sel] + "” attends most (besides itself) to: <b>" + top.join(", ") + "</b>. Weights sum to " + wts.reduce(function (a, b) { return a + b; }, 0).toFixed(2) + "."); }
+    S.forEach(function (w, i) { box.appendChild(AAI.el("button", { type: "button", class: "pill", text: w, onclick: function () { sel = i; draw(); } })); }); draw();
+  })();
+
+  // ---- myths ----
+  (function () {
+    var W = AAI.$("#w-myth"), box = AAI.$("#my-box"), Q = [["Text I type into a chat is added to the model's weights.", 0, "Weights are frozen after training; chat text is context, not learning. (Providers may use data for <i>future</i> training depending on settings, but it isn't added “straight away”.)"],
+      ["A confident, fluent answer is more likely to be correct.", 0, "Fluency comes from style, which is easy to learn. Confidence isn't evidence (see the Gaze biography)."],
+      ["Asking for sources guarantees the sources are real.", 0, "References are generated like any other text and can be invented. Open them."],
+      ["The same prompt can give different answers.", 1, "Tokens are sampled from a distribution."],
+      ["Pretraining teaches the model to predict the next token.", 1, "That's the whole pretraining objective."],
+      ["Earlier text in the chat changes later answers.", 1, "Everything in the context conditions the next-token probabilities."]], score = 0, done = 0;
+    Q.forEach(function (q) { var row = AAI.el("div", { style: "margin:8px 0" }), res = AAI.el("div", { class: "small", style: "margin-top:4px" }), ans = false;
+      row.appendChild(AAI.el("div", { text: q[0] }));
+      ["Myth", "Reality"].forEach(function (lab, i) { var b = AAI.el("button", { type: "button", class: "pill", text: lab }); b.addEventListener("click", function () { if (ans) return; ans = true; done++; if (i === q[1]) { score++; b.classList.add("on"); res.innerHTML = "<span class='ok'>Right: " + (q[1] ? "REALITY" : "MYTH") + ".</span> " + q[2]; } else res.innerHTML = "<span class='no'>It's a " + (q[1] ? "REALITY" : "MYTH") + ".</span> " + q[2]; AAI.live(W, score + " / " + done + " correct."); }); row.appendChild(b); });
+      row.appendChild(res); box.appendChild(row); });
+    AAI.live(W, "Choose Myth or Reality for each statement.");
+  })();
+
+  // ---- diffusion ----
+  (function () {
+    var W = AAI.$("#w-diff"), svg = AAI.$("#df-svg"), N = 16, img = [], noise = [], rnd = AAI.rng(21), timer = null;
+    for (var i = 0; i < N; i++) for (var j = 0; j < N; j++) { var dx = (j - 7.5) / 7.5, dy = (i - 7.5) / 7.5, r = Math.hypot(dx, dy), v = r < 0.95 ? 0.85 : 0.1;
+      if (r < 0.95 && ((Math.hypot(dx + 0.38, dy + 0.3) < 0.14) || (Math.hypot(dx - 0.38, dy + 0.3) < 0.14))) v = 0.1;
+      if (r < 0.95 && dy > 0.2 && dy < 0.45 && Math.abs(dx) < 0.55 && Math.abs(Math.hypot(dx, dy - 0.05) - 0.4) < 0.18) v = 0.1;
+      img.push(v); var u1 = rnd() || 1e-9, u2 = rnd(); noise.push(Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2)); }
+    function draw() { var t = +AAI.$("#df-t").value, ab = Math.pow(1 - 0.08, t), a = Math.sqrt(ab), b = Math.sqrt(1 - ab); AAI.$("#df-tv").textContent = t; AAI.clear(svg); var c = 200 / N;
+      img.forEach(function (v, k) { var x = a * (v * 2 - 1) + b * noise[k], g = Math.max(0, Math.min(1, (x + 1) / 2)); AAI.svg("rect", { x: (k % N) * c, y: Math.floor(k / N) * c, width: c + 0.5, height: c + 0.5, style: "fill:rgb(" + Math.round(g * 255) + "," + Math.round(g * 235) + "," + Math.round(60 + g * 120) + ")" }, svg); });
+      AAI.live(W, "t = " + t + ": image weight √ᾱ = " + a.toFixed(2) + ", noise weight √(1 − ᾱ) = " + b.toFixed(2) + (t === 0 ? " (clean image)." : t > 40 ? " (essentially pure noise)." : ".")); }
+    AAI.$("#df-t").addEventListener("input", draw);
+    AAI.$("#df-play").addEventListener("click", function () { if (timer) clearInterval(timer); AAI.$("#df-t").value = 50; draw(); timer = setInterval(function () { var s = AAI.$("#df-t"); s.value = +s.value - 1; draw(); if (+s.value <= 0) { clearInterval(timer); timer = null; } }, 60); });
+    draw();
+  })();
+});
+</script>
+</main>
+</body>
+</html>

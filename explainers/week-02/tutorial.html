@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 2 · Tutorial 2 — Jupyter &amp; Python Q&amp;A</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="2" data-kind="tutorial">
+<main class="content">
+<p class="tag">Week 2 · Tutorial 2: Jupyter notebook and Python revision</p>
+<h1>Tutorial 2: questions &amp; answers</h1>
+<p class="lede">Review lecture-1 definitions, get fluent with Jupyter notebooks (the coursework is handed in as one), and revise Python.</p>
+<p class="small muted">Sheet: <code>weeks/week-02-search/tutorial/Tutorial-02-Jupyter-and-Python.docx</code>. The notebook to recreate: <code>Tutorial-02-Notebook-to-recreate.html</code> (same folder). Questions 3–9 below are “predict the output” questions taken from that notebook's cells. Predict first, then run it.</p>
+<h2 id="questions">Questions</h2>
+<span class="qa-intro-end"></span>
+
+<article class="qa" id="q1">
+  <h3>Q1. Definitions from lecture 1</h3>
+  <p>Define <b>symbolic AI</b>, <b>stochastic AI</b> and <b>AI winter</b>. Give at least one example of a symbolic AI system and one of a stochastic AI system.</p>
+  <div class="qa-a">
+    <ul>
+      <li><b>Symbolic AI</b>: intelligence from explicit, human-readable symbols and rules (logic, search, if-then rules); the system reasons by manipulating them. <i>Examples:</i> Logic Theorist (1956), 1980s expert systems such as MYCIN, Prolog programs, Deep Blue's chess search.</li>
+      <li><b>Stochastic (statistical) AI</b>: models that use probabilities or learned numerical parameters fitted to data, and handle uncertainty. <i>Examples:</i> a Bayesian spam filter, a decision tree or neural network trained on data, AlphaGo, LLMs such as ChatGPT.</li>
+      <li><b>AI winter</b>: a period when expectations collapsed and funding and interest in AI dried up because results didn't match the hype. The lecture's example is the expert-systems bust of 1988–93 (there was an earlier one in the 1970s, after the Lighthill report).</li>
+    </ul>
+  </div>
+</article>
+
+<article class="qa" id="q2">
+  <h3>Q2. Jupyter basics</h3>
+  <p>What are the three cell types in a Jupyter notebook and what is each for? How do you run a cell, and how do you insert a new cell below / turn a cell into Markdown from the keyboard?</p>
+  <div class="qa-a">
+    <ul>
+      <li><b>Code</b> cells run Python; the output appears underneath. State carries across cells (variables defined in one cell exist in the next).</li>
+      <li><b>Markdown</b> cells hold formatted text: headings (#), lists, bold, links. Use them to explain your work. This matters a lot for the coursework.</li>
+      <li><b>Raw</b> cells are shown exactly as typed and never executed. Useful for quoting code or keeping a layout.</li>
+    </ul>
+    <p><b>Shift-Enter</b> runs a cell. In command mode (press <kbd>Esc</kbd>): <b>b</b> inserts a cell below, <b>m</b> turns it into Markdown, <b>y</b> back to code. <b>Magic commands</b> such as <code>%pwd</code>, <code>%cd</code> and <code>%lsmagic</code> control the notebook environment.</p>
+  </div>
+</article>
+
+<article class="qa" id="q3">
+  <h3>Q3. Predict the output: equality</h3>
+<pre><code>print(1 == 0)
+print(False == 0)
+print(True == 8)
+print("hello" == 'hello')</code></pre>
+  <div class="qa-a">
+<pre><code>False
+True
+False
+True</code></pre>
+    <p><code>False == 0</code> is True because in Python <code>bool</code> is a subclass of <code>int</code>: False is 0 and True is 1. That's why <code>True == 8</code> is False (1 ≠ 8). Single and double quotes make the same string.</p>
+  </div>
+</article>
+
+<article class="qa" id="q4">
+  <h3>Q4. Predict the output: strings</h3>
+<pre><code>print('6COSC020W ' + 'Applied ' + 'AI' + '!'*3)
+print('applied ai'.upper())
+print(len('Artificial Intelligence'))
+s = 'Applied AI'
+print(s.find('AI'))</code></pre>
+  <div class="qa-a">
+<pre><code>6COSC020W Applied AI!!!
+APPLIED AI
+23
+8</code></pre>
+    <p><code>+</code> concatenates and <code>*</code> repeats strings (operator overloading). The space counts in the length (10 + 1 + 12 = 23). <code>find</code> returns the index where 'AI' starts; counting from 0, “Applied ” is 8 characters.</p>
+  </div>
+</article>
+
+<article class="qa" id="q5">
+  <h3>Q5. Predict the output: lists, tuples, sets</h3>
+<pre><code>colours = ['red', 'orange', 'yellow', 'green', 'blue']
+print(colours[0]); print(colours[-1])
+colours[0] = 'purple'
+print(colours[2:4])
+point = (2, 3); x, y = point; print(f'Point({x},{y})')
+room1 = {'chair', 'table', 'spoon'}; room2 = {'chair', 'bed', 'plate', 'spoon'}
+print('spoon' in room1); print(room1.intersection(room2))</code></pre>
+  <p>What happens if you run <code>point[0] = 3</code>?</p>
+  <div class="qa-a">
+<pre><code>red
+blue
+['yellow', 'green']
+Point(2,3)
+True
+{'chair', 'spoon'}      # order may differ: sets are unordered</code></pre>
+    <p>Negative indices count from the end. A slice <code>[2:4]</code> includes index 2 but stops <i>before</i> 4. <code>point[0] = 3</code> raises <code>TypeError: 'tuple' object does not support item assignment</code> because tuples are immutable.</p>
+  </div>
+</article>
+
+<article class="qa" id="q6">
+  <h3>Q6. Dictionaries</h3>
+<pre><code>order = {'apples':5, 'oranges':3, 'lemons':2}
+order['oranges'] += 5
+print(f"I ordered {order['oranges']} oranges")</code></pre>
+  <p>What prints? Which types can be dictionary keys?</p>
+  <div class="qa-a"><p><code>I ordered 8 oranges</code>. Keys must be <b>immutable/hashable</b> (strings, numbers, tuples); values can be anything.</p></div>
+</article>
+
+<article class="qa" id="q7">
+  <h3>Q7. Exercise: list comprehension</h3>
+  <p>The notebook shows <code>evens = [x for x in range(10) if x%2 == 0]</code>. Write a list comprehension for the squares of the odd numbers (below 10).</p>
+  <div class="qa-hint">Change the condition to keep odd numbers, and change the expression at the front.</div>
+  <div class="qa-a">
+<pre><code>square_odd = [x**2 for x in range(10) if x % 2 == 1]
+print(square_odd)   # [1, 9, 25, 49, 81]</code></pre>
+  </div>
+</article>
+
+<article class="qa" id="q8">
+  <h3>Q8. Predict the output: the FruitShop class</h3>
+  <p>Using the notebook's <code>FruitShop</code> class, what does this cell print?</p>
+<pre><code>berkeleyShop = FruitShop('the Berkeley Bowl', {'apples': 1.00, 'oranges': 1.50, 'pears': 1.75})
+applePrice = berkeleyShop.getCostPerPound('apples')
+print(applePrice)
+print('Apples cost $%.2f at %s.' % (applePrice, 'the Berkeley Bowl'))
+otherFruitShop = FruitShop('the Stanford Mall', {'kiwis': 6.00, 'apples': 4.50, 'peaches': 8.75})
+print(otherFruitShop.getCostPerPound('apples'))</code></pre>
+  <p>And what would <code>berkeleyShop.getPriceOfOrder([('apples', 2), ('kiwis', 3)])</code> return?</p>
+  <div class="qa-a">
+<pre><code>Welcome to the Berkeley Bowl fruit shop
+1.0
+Apples cost $1.00 at the Berkeley Bowl.
+Welcome to the Stanford Mall fruit shop
+4.5</code></pre>
+    <p>The “Welcome” lines come from <code>print</code> inside <code>__init__</code>. <code>getPriceOfOrder</code> returns <b>2.0</b>: 2 lb of apples at 1.00, and kiwis are skipped because <code>getCostPerPound</code> returns <code>None</code> for fruit not in stock.</p>
+  </div>
+</article>
+
+<article class="qa" id="q9">
+  <h3>Q9. Predict the output: a taste of NumPy</h3>
+<pre><code>import numpy as np
+array_1d = np.arange(10)
+c = np.arange(24).reshape(2, 3, 4)
+array_1d = np.append(array_1d, 10)
+result = np.add(array_1d, np.array([10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]))
+print(c.shape, result, np.min(array_1d), np.max(array_1d))
+print(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])[1, :])</code></pre>
+  <div class="qa-a">
+<pre><code>(2, 3, 4) [10 10 10 10 10 10 10 10 10 10 10] 0 10
+[4 5 6]</code></pre>
+    <p><code>arange(24).reshape(2,3,4)</code> gives 2 layers × 3 rows × 4 columns. After appending 10, the array is 0…10 (11 items); adding 10…0 element-wise gives eleven 10s. <code>[1, :]</code> means row 1 (the second row), all columns.</p>
+  </div>
+</article>
+
+<article class="qa" id="q10">
+  <h3>Q10. Python exercise: word frequencies</h3>
+  <p>Write a program that reads a text string and prints word frequencies, documented in a notebook with text and code cells. Input: <i>“The rain fell on the car. The rain fell on the ground.”</i></p>
+  <div class="qa-hint">Break it into sub-problems: (1) normalise case, (2) remove punctuation, (3) split into words, (4) count with a dictionary, (5) sort and print.</div>
+  <div class="qa-a">
+<pre><code>import re
+from collections import Counter
+
+def word_frequencies(text):
+    """Return (word, count) pairs, most frequent first."""
+    words = re.findall(r"[a-z']+", text.lower())   # lower-case + strip punctuation
+    return Counter(words).most_common()
+
+sentence = "The rain fell on the car. The rain fell on the ground."
+print(", ".join(f"{w}-{n}" for w, n in word_frequencies(sentence)))
+# the-4, rain-2, fell-2, on-2, car-1, ground-1</code></pre>
+    <p>A version without <code>Counter</code> (closer to the “break it down” spirit):</p>
+<pre><code>counts = {}
+for w in re.findall(r"[a-z']+", sentence.lower()):
+    counts[w] = counts.get(w, 0) + 1
+for w, n in sorted(counts.items(), key=lambda p: -p[1]):
+    print(w, n)</code></pre>
+    <div class="callout warn"><b>The sheet's example says “the-3”</b><p>Counting case-insensitively, “the” appears <b>4</b> times (The, the car, The, the ground). If you count case-<i>sensitively</i> you get The-2 and the-2. Either way it's not 3. Say which choice you made in a Markdown cell; explaining decisions like this is what the coursework rewards.</p></div>
+    <p>To extend: read from a file with <code>open(path).read()</code>, ignore stop-words, and plot the top 10 with matplotlib.</p>
+  </div>
+</article>
+
+<article class="qa" id="q11">
+  <h3>Q11. Matplotlib exploration</h3>
+  <p>The sheet links to a matplotlib lecture notebook (jrjohansson's scientific-python-lectures). Why is a notebook a good way to share scientific work, and what parameters did you change?</p>
+  <div class="qa-a">
+    <p>A notebook mixes <b>explanation, code, and the results that code produced</b> (figures, tables) in one document someone else can re-run top to bottom. It is reproducible, readable and easy to modify, which is why the coursework is submitted as one. Typical things to vary: <code>figsize</code>, line style/colour/width, markers, labels and titles, <code>subplots</code> layout, log axes, legends, and the plotted function's parameters.</p>
+  </div>
+</article>
+</main>
+</body>
+</html>

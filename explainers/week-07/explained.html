@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 7 · Machine Learning — explained simply</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+<script src="../assets/data-iris.js"></script>
+</head>
+<body data-week="7" data-kind="explained">
+<main class="content">
+<p class="tag">Week 7 · Machine Learning Fundamentals with the Iris dataset · Dr Hamed Hamzeh</p>
+<h1>Machine learning, explained simply</h1>
+<p class="lede">Learning rules from examples instead of writing them: features and labels, the ML pipeline, preparing data, linear regression and gradient descent, decision trees and the Gini index, k-means clustering, reinforcement learning, and how to evaluate a classifier.</p>
+<p class="small muted">Sources: <code>weeks/week-07-machine-learning/lecture/Lecture-07-Machine-Learning.pdf</code> and the 12-poster visual overview in <code>support/Visual-Overview-Lecture-Week-07.epub</code> (opens in Apple Books). Every widget uses the real 150-flower Iris data. Where the lecture used a 120-flower training split, the widgets use all 150, so a few numbers differ slightly; this is noted where it matters.</p>
+
+<div class="callout analogy"><b>The analogy for this page: a trainee botanist</b>
+<p>A trainee botanist is handed 150 iris flowers, already labelled by an expert, plus a ruler. Nobody gives them a rulebook. They measure, look for patterns (“setosa petals are tiny”), make rules, test them on flowers they haven't seen, and keep improving. That's machine learning: <b>data in, rules out</b>.</p></div>
+
+<h2 id="what">1. What machine learning is</h2>
+<div class="row">
+<div style="flex:1;min-width:250px" class="callout warn"><b>Traditional programming</b><p>Rules + data → answers.<br><code>IF petal length &lt; 2.5 cm THEN setosa</code>: a programmer writes every rule by hand.</p></div>
+<div style="flex:1;min-width:250px" class="callout recap"><b>Machine learning</b><p>Data + answers → rules.<br>We supply measured flowers whose species is already known; the algorithm discovers the rules (the <b>model</b>).</p></div>
+</div>
+<p>Tom Mitchell (1997): a program learns from experience <b>E</b> on task <b>T</b> with performance measure <b>P</b> if its performance at T, measured by P, improves with E. For Iris: <b>T</b> = predict the species from four measurements; <b>E</b> = 150 flowers measured and labelled by botanists; <b>P</b> = accuracy on flowers it hasn't seen.</p>
+<p class="small muted">The visual overview adds history: Turing (Turing machine 1936, “Intelligent Machinery” 1948, the Turing test 1950) → Rosenblatt's perceptron 1958 → AI winter 1970s–80s → statistical ML in the 1990s–2000s (SVMs, decision trees, random forests) → deep learning and foundation models (GPT, BERT) from the 2010s.</p>
+
+<h2 id="data">2. Features, labels and the three kinds of learning</h2>
+<p>The Iris dataset (Anderson; made famous by Fisher, 1936): <b>150 flowers, 4 numerical features</b> (sepal length, sepal width, petal length, petal width, in cm), <b>3 species</b> with 50 each, 0 missing values.</p>
+<ul>
+  <li>A <b>feature</b> (attribute, predictor, input variable) is a measurable property of each observation. Each row is one observation; each column is one feature. Together they form <b>X</b>, the <b>independent variables</b> (a 150 × 4 matrix).</li>
+  <li>The <b>label / target</b> <b>y</b> is the <b>dependent variable</b> we want to predict: species, or petal width in the regression example. The model assumes y = f(X) + ε.</li>
+</ul>
+<figure class="widget" id="w-iris">
+  <figcaption class="w-title">Explore the Iris data (EDA)</figcaption>
+  <div class="controls"><label>x-axis <select id="ir-x"></select></label><label>y-axis <select id="ir-y"></select></label></div>
+  <svg class="viz" id="ir-svg" viewBox="0 0 600 340" role="img" aria-label="Scatter plot of iris flowers coloured by species"></svg>
+  <div class="legend"><span style="--sw:var(--s1)">Setosa</span><span style="--sw:var(--s2)">Versicolor</span><span style="--sw:var(--s3)">Virginica</span></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> with petal length vs petal width, setosa sits completely apart (every setosa petal is under 2 cm long), while versicolor and virginica overlap in a boundary region. That's where every model will make its mistakes. Sepal measurements separate the species much less well. Exploring first (EDA) shows which features matter <i>before</i> modelling. Hover a point to see its values.</p>
+</figure>
+<div class="tablewrap"><table>
+<tr><th></th><th>Supervised</th><th>Unsupervised</th><th>Reinforcement</th></tr>
+<tr><td>Training data</td><td>Features + labels (X, y)</td><td>Features only (X)</td><td>States, actions, rewards</td></tr>
+<tr><td>Goal</td><td>Predict y for new inputs</td><td>Find hidden structure</td><td>Learn a policy that maximises reward</td></tr>
+<tr><td>Feedback</td><td>Correct answer for every example</td><td>None</td><td>Delayed reward signal</td></tr>
+<tr><td>Typical tasks</td><td>Classification, regression</td><td>Clustering, dimensionality reduction</td><td>Control, games, robotics</td></tr>
+<tr><td>This week</td><td>Linear regression, decision tree</td><td>K-means</td><td>Q-learning (concept)</td></tr>
+<tr><td>With Iris</td><td>Predict species from measurements</td><td>Group flowers ignoring species</td><td>Not a natural fit (no actions)</td></tr>
+</table></div>
+<p><b>Rule of thumb:</b> have labels → supervised. No labels → unsupervised. Learning by trial and error → reinforcement. Within supervised learning, a categorical target (spam/ham, species) is <b>classification</b>; a continuous number (house price, petal width) is <b>regression</b>.</p>
+<div class="mcq" data-answer="2"><p class="q">Predicting a student's final grade (0–100) from their level 4 and 5 results is…</p>
+<ol><li>unsupervised clustering</li><li>classification</li><li>supervised regression</li><li>reinforcement learning</li></ol>
+<p class="mcq-explain">Past students give labelled examples (grades known) and the target is a number, so this is regression, e.g. linear regression. (Tutorial question 2.)</p></div>
+
+<h2 id="pipeline">3. The ML pipeline and data preparation</h2>
+<p>Most of the work happens <i>before</i> training: <b>1 define the problem → 2 collect data → 3 explore (EDA) → 4 clean → 5 engineer features → 6 split &amp; scale → 7 train &amp; tune → 8 evaluate &amp; deploy (then monitor)</b>.</p>
+<ul>
+  <li><b>Missing values</b>: drop rows or impute (mean, median, mode). Iris has 0.</li>
+  <li><b>Duplicates</b>: identical rows can bias training and leak into the test set. Iris has 1 (<code>df.duplicated().sum()</code>).</li>
+  <li><b>Outliers</b>: detect with the IQR rule or z-scores; <i>investigate</i> before removing.</li>
+  <li><b>Encoding</b>: models need numbers. Map categories to integers (<code>LabelEncoder</code>: setosa → 0, versicolor → 1…) or one-hot columns.</li>
+  <li><b>Feature engineering</b>: create (petal area = length × width), transform (log, square root, polynomial), encode, select.</li>
+</ul>
+<figure class="widget" id="w-out">
+  <figcaption class="w-title">Two ways to spot outliers: z-score vs IQR (sepal width)</figcaption>
+  <div class="controls">
+    <label>z-score cut-off |z| &gt; <input type="range" id="out-z" min="1.5" max="4" step="0.1" value="3"> <span id="out-zv"></span></label>
+    <label>IQR fence multiplier k <input type="range" id="out-k" min="0.5" max="3" step="0.1" value="1.5"> <span id="out-kv"></span></label>
+  </div>
+  <svg class="viz" id="out-svg" viewBox="0 0 600 200" role="img" aria-label="Sepal widths with z-score and IQR fences"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the lecture's IQR rule (k = 1.5) flags <b>4</b> sepal widths: Q1 = 2.8, Q3 = 3.3, so the fences are 2.05 and 4.05. The z-score rule (|z| &gt; 3) flags only 1. They measure “unusual” differently: z uses the mean and standard deviation (which outliers themselves inflate); IQR uses quartiles (robust, no normality assumption). A z-score is <b>not</b> part of the IQR calculation. Flagged ≠ wrong: investigate before deleting.</p>
+</figure>
+<h3>Train, validation and test sets</h3>
+<p>The <b>training set</b> is where the model learns its parameters. The <b>validation set</b> is for comparing models and tuning <b>hyperparameters</b> (settings like tree depth, k, learning rate). The <b>test set</b> is locked away until the end for an honest estimate on unseen data. The lecture uses a stratified 60/20/20 split in two calls:</p>
+<pre><code>X_temp, X_test, y_temp, y_test = train_test_split(X, y, test_size=0.20, stratify=y, random_state=42)
+X_train, X_val, y_train, y_val = train_test_split(X_temp, y_temp, test_size=0.25, stratify=y_temp, random_state=42)
+print(len(X_train), len(X_val), len(X_test))   # 90 30 30</code></pre>
+<figure class="widget" id="w-split">
+  <figcaption class="w-title">Where do the 150 flowers go?</figcaption>
+  <div class="controls"><label>test_size (1st call) <input type="range" id="sp-t" min="0.1" max="0.4" step="0.05" value="0.2"> <span id="sp-tv"></span></label>
+  <label>test_size (2nd call, on the temp set) <input type="range" id="sp-v" min="0.1" max="0.5" step="0.05" value="0.25"> <span id="sp-vv"></span></label></div>
+  <svg class="viz" id="sp-svg" viewBox="0 0 600 120" role="img" aria-label="Bar split into training, validation and test portions"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> <code>temp</code> is just a variable name for “what's left after removing the test set” (not a scikit-learn keyword). The 2nd call's 0.25 is a quarter of the <i>remaining 120</i>, which is 20% of the original, so 60/20/20 overall. <code>stratify</code> keeps the 1/3–1/3–1/3 species mix in every subset. Bigger datasets often use 80/10/10.</p>
+</figure>
+<h3>Scaling</h3>
+<p>Features live on different scales (petal length spans 5.9 cm, petal width 2.4 cm). Algorithms that measure <b>distance</b> or use <b>gradients</b> (KNN, k-means, SVM, gradient descent, neural networks, PCA) are dominated by the largest-range feature unless you scale. Trees, random forests, gradient-boosted trees and Naive Bayes don't need it.</p>
+<ul><li><b>Standardisation</b> (StandardScaler): z = (x − μ)/σ, giving mean 0, sd 1. The default choice; less affected by outliers.</li><li><b>Min–max normalisation</b> (MinMaxScaler): x′ = (x − min)/(max − min), into [0, 1]. Good for neural networks and pixels; sensitive to extremes.</li></ul>
+<figure class="widget" id="w-scale">
+  <figcaption class="w-title">Scale a flower</figcaption>
+  <div class="controls"><label>Flower # <input type="range" id="sc-i" min="1" max="150" value="1"> <span id="sc-iv"></span></label>
+  <label>View <select id="sc-m"><option value="raw">Raw (cm)</option><option value="z">Standardised (z)</option><option value="mm">Min–max [0, 1]</option></select></label></div>
+  <svg class="viz" id="sc-svg" viewBox="0 0 600 190" role="img" aria-label="Strip plot of each feature's 150 values with the chosen flower highlighted"></svg>
+  <div class="tablewrap"><table id="sc-t" class="small"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> flower #1 (a setosa) matches the lecture: z = −0.90, 1.02, −1.34, −1.32 and min–max 0.22, 0.62, 0.07, 0.04. In the raw view the strips have very different widths; after scaling they line up, so no feature dominates a distance. <b>Data leakage:</b> fit the scaler (learn μ, σ) on the <i>training</i> set only, then <code>transform</code> the test set. Fitting on all 150 lets test information leak into training and makes the score look too good. A <code>Pipeline</code> prevents this by construction.</p>
+</figure>
+<div class="callout recap"><b>Recap</b><p>Clean (missing values, duplicates, outliers, encoding) → engineer → split (train/val/test, stratified) → scale fitted on training data only.</p></div>
+
+<h2 id="linreg">4. Linear regression</h2>
+<p>Predict a number with a straight line: <b>ŷ = β₀ + β₁x</b> (many features: ŷ = β₀ + β₁x₁ + … + βₙxₙ). β₁ is the <b>slope</b> (change in ŷ per unit of x) and β₀ the <b>intercept</b> (ŷ when x = 0; it positions the line and may not be physically meaningful). For each point the <b>residual</b> eᵢ = yᵢ − ŷᵢ is positive above the line (under-prediction) and negative below.</p>
+<p>The <b>loss function</b> is the mean squared error: <b>MSE = (1/n) Σ (yᵢ − ŷᵢ)²</b>. Squaring makes errors positive (so they can't cancel) and punishes big errors more: an error of 2 costs 4, an error of 0.5 costs only 0.25. As a function of the parameters it's a smooth bowl with one minimum.</p>
+<p><b>Ordinary least squares (OLS)</b> sets the derivatives to zero: <b>β₁ = Σ(xᵢ − x̄)(yᵢ − ȳ) / Σ(xᵢ − x̄)²</b> (how x and y vary together ÷ how x varies alone) and <b>β₀ = ȳ − β₁x̄</b>. The line always passes through (x̄, ȳ).</p>
+<figure class="widget" id="w-lr">
+  <figcaption class="w-title">Fit the line yourself</figcaption>
+  <div class="controls"><label>Data <select id="lr-d"><option value="iris">Iris: petal length → petal width (150)</option><option value="five">Lecture worked example (5 flowers)</option><option value="toy">Visual overview (X = 1…5)</option></select></label>
+  <label><input type="checkbox" id="lr-res" checked> show residuals</label></div>
+  <div class="controls"><label>intercept β₀ <input type="range" id="lr-b0" min="-3" max="4" step="any" value="0"> <span id="lr-b0v"></span></label>
+  <label>slope β₁ <input type="range" id="lr-b1" min="-1" max="3" step="any" value="0.2"> <span id="lr-b1v"></span></label>
+  <button class="btn" type="button" id="lr-ols">Snap to OLS</button></div>
+  <div class="row"><svg class="viz" id="lr-svg" viewBox="0 0 420 300" style="flex:1.4;min-width:280px" role="img" aria-label="Scatter with adjustable regression line"></svg>
+  <svg class="viz" id="lr-mse" viewBox="0 0 260 300" style="flex:1;min-width:200px" role="img" aria-label="MSE as the slope changes, intercept fixed"></svg></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> drag the sliders to shrink the residuals and watch the MSE fall into the bottom of the bowl (right panel: MSE vs slope with your intercept held fixed). “Snap to OLS” jumps straight to the minimum. On the lecture's 5 flowers it gives β₁ = 0.521, β₀ = −0.681; on the overview's toy data Y = 1.5X + 1.3. On all 150 flowers it's ŷ = −0.363 + 0.416x (the lecture's 120 training flowers gave −0.357 + 0.413x).</p>
+</figure>
+<h3>How good is the line? Regression metrics</h3>
+<div class="tablewrap"><table>
+<tr><th>Metric</th><th>Formula</th><th>Meaning</th><th class="num">Lecture (30 test flowers)</th></tr>
+<tr><td>MAE</td><td>Σ|yᵢ − ŷᵢ| / n</td><td>Average size of an error</td><td class="num">0.168 cm</td></tr>
+<tr><td>MSE</td><td>Σ(yᵢ − ŷᵢ)² / n</td><td>Penalises large errors</td><td class="num">0.046</td></tr>
+<tr><td>RMSE</td><td>√MSE</td><td>Error in the original units</td><td class="num">0.214 cm</td></tr>
+<tr><td>R²</td><td>1 − SS<sub>res</sub>/SS<sub>tot</sub></td><td>Share of variance explained (1 perfect; 0 = no better than predicting the mean)</td><td class="num">0.928</td></tr>
+</table></div>
+<p>In scikit-learn: <code>LinearRegression().fit(x_train, y_train)</code> solves OLS directly (no learning rate); <code>coef_</code> is the slope, <code>intercept_</code> the intercept; <code>X</code> must be 2-D, so use <code>X[:, [2]]</code>.</p>
+
+<h2 id="gd">5. Gradient descent: walking downhill</h2>
+<p>For bigger models there's no neat formula, so we <b>iterate</b>: start anywhere, measure the slope of the loss (the <b>gradient</b>), take a small step <i>against</i> it, and repeat until it flattens (<b>convergence</b>). Like walking down a mountain in fog by feeling the slope under your feet.</p>
+<p>For linear regression with MSE: ∂J/∂β₀ = (2/n) Σ(ŷᵢ − yᵢ), ∂J/∂β₁ = (2/n) Σ(ŷᵢ − yᵢ)xᵢ, then <b>β ← β − α · ∂J/∂β</b>, where α is the <b>learning rate</b> (step size).</p>
+<figure class="widget" id="w-gd">
+  <figcaption class="w-title">Run gradient descent and choose α</figcaption>
+  <div class="controls"><label>Problem <select id="gd-p"><option value="toy">Learn w in ŷ = wx (data y = 2x, 3 points)</option><option value="iris">Iris petal width ~ β₀ + β₁·length (both params)</option></select></label>
+  <label>Learning rate α <select id="gd-a"></select></label></div>
+  <div class="controls"><button class="btn" type="button" id="gd-1">1 step</button><button class="btn ghost" type="button" id="gd-10">10 steps</button><button class="btn ghost" type="button" id="gd-100">100 steps</button><button class="btn ghost" type="button" id="gd-r">Reset</button></div>
+  <div class="row"><svg class="viz" id="gd-svg" viewBox="0 0 360 260" style="flex:1;min-width:260px" role="img" aria-label="Loss curve over iterations, log scale"></svg>
+  <div style="flex:1;min-width:220px"><table id="gd-t" class="small"></table></div></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> on y = 2x with α = 0.05, the first step goes w = 0 → 0.933 (gradient −18.67) and reaches ≈ 2 within 10 steps, as in the visual overview. On Iris, α = 0.02 converges to the OLS answer (about −0.363, 0.416 on all 150 flowers) after roughly 1,000 steps; α = 0.002 is still far off after 60 steps; α = 0.07 <b>overshoots and explodes</b>. Too small: slow. Too large: diverges.</p>
+</figure>
+<div class="callout recap"><b>Recap</b><p>Linear regression: ŷ = β₀ + β₁x, chosen to minimise MSE, either directly (OLS) or iteratively (gradient descent: β ← β − α∇J). The learning rate α trades speed against stability.</p></div>
+
+<h2 id="trees">6. Decision trees and the Gini index</h2>
+<p>A decision tree is a flowchart of yes/no questions learned from data. The <b>root node</b> asks the first and most informative question, <b>internal nodes</b> test further features, <b>branches</b> are the answers, and <b>leaves</b> give the prediction (majority class).</p>
+<p>How it's grown: start at the root with all the data → try <b>every feature and every threshold</b> → pick the split with the lowest <b>weighted Gini</b> → send data left/right and repeat on each child → stop when a node is pure or a limit is reached.</p>
+<p><b>Gini impurity</b> of a node: <b>Gini = 1 − Σₖ pₖ²</b>, where pₖ is the proportion of class k. 0 means pure (one class); a 50/50 two-class node scores 0.5; three equal classes score the maximum 1 − 1/3 = 0.667. Interpretation: the chance of mislabelling a random sample if you label it at random according to the node's class mix.</p>
+<p><b>Weighted Gini</b> of a split = (n<sub>L</sub>/n)·Gini<sub>L</sub> + (n<sub>R</sub>/n)·Gini<sub>R</sub>; <b>gain</b> = Gini(parent) − weighted Gini.</p>
+<figure class="widget" id="w-gini">
+  <figcaption class="w-title">Find the best first split</figcaption>
+  <div class="controls"><label>Feature <select id="gi-f"></select></label>
+  <label>Threshold ≤ <input type="range" id="gi-t" min="0" max="8" step="0.05" value="2.45"> <span id="gi-tv"></span></label>
+  <button class="btn ghost" type="button" id="gi-best">Jump to best threshold</button></div>
+  <svg class="viz" id="gi-svg" viewBox="0 0 600 300" role="img" aria-label="Feature values by species with a threshold line, and weighted Gini for each threshold"></svg>
+  <div class="tablewrap"><table id="gi-t2" class="small"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> petal length ≤ 2.45 isolates all 50 setosa (Gini 0), leaving 0/50/50 (Gini 0.5): weighted Gini 0.333, gain 0.333, the best possible first split. Petal width ≤ 0.8 ties with it. Sepal length's best is ≤ 5.45 (weighted 0.439, gain 0.228) and sepal width's ≤ 3.35 (0.540). These numbers match the lecture's table exactly.</p>
+</figure>
+<p><b>Overfitting.</b> Grow a tree deep enough and it memorises the training data (100% training accuracy) while test accuracy falls. Control growth with hyperparameters: <code>max_depth</code>, <code>min_samples_split</code>, <code>min_samples_leaf</code>, <code>criterion</code> (“gini” or “entropy”). In the lecture, depth 3 gave the best test score (0.967); depth 5 hit 100% training but 0.933 test.</p>
+<figure class="widget" id="w-depth">
+  <figcaption class="w-title">Grow a real tree: depth vs overfitting</figcaption>
+  <div class="controls"><label>max_depth <input type="range" id="dt-d" min="1" max="7" value="3"> <span id="dt-dv"></span></label><button class="btn ghost" type="button" id="dt-seed">New random 80/20 split</button></div>
+  <div class="row"><svg class="viz" id="dt-svg" viewBox="0 0 330 240" style="flex:1;min-width:260px" role="img" aria-label="Training and test accuracy against tree depth"></svg>
+  <pre id="dt-rules" class="small" style="flex:1;min-width:250px;max-height:240px;overflow:auto"></pre></div>
+  <div class="legend"><span style="--sw:var(--s1)">training accuracy</span><span style="--sw:var(--s2)">test accuracy</span></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> this tree is trained live in your browser with the same Gini algorithm on a seeded, stratified 80/20 split (so its numbers won't match the lecture's exactly). Training accuracy keeps climbing with depth; test accuracy stops improving or drops: the gap is overfitting. Try several splits. With only 30 test flowers, one flower is 3.3%, so results jump around. That's why we validate.</p>
+</figure>
+<div class="callout recap"><b>Recap</b><p>Trees split recursively on the feature and threshold with the lowest weighted Gini. They're interpretable and need no scaling, but limit their depth to avoid overfitting.</p></div>
+
+<h2 id="kmeans">7. Unsupervised learning: k-means</h2>
+<p>Remove the labels y and the algorithm must find structure by itself: <b>clustering</b> (k-means, hierarchical, DBSCAN), <b>dimension reduction</b> (PCA, t-SNE), <b>anomaly detection</b> (fraud, faulty sensors).</p>
+<p><b>K-means</b>: 1. choose K; 2. place K centroids (often at random data points, or k-means++); 3. <b>assign</b> each point to its nearest centroid (Euclidean distance d(x, μ) = √Σⱼ(xⱼ − μⱼ)²); 4. <b>update</b> each centroid to the mean of its points; repeat 3–4 until the centroids stop moving. It minimises the within-cluster sum of squares, also called <b>inertia</b>: WCSS = Σₖ Σ<sub>x∈Cₖ</sub> ‖x − μₖ‖².</p>
+<figure class="widget" id="w-km">
+  <figcaption class="w-title">Watch k-means converge (petal length × width)</figcaption>
+  <div class="controls"><label>K <input type="range" id="km-k" min="1" max="5" value="3"> <span id="km-kv"></span></label>
+  <button class="btn" type="button" id="km-step">Step ▶ (assign / update)</button><button class="btn ghost" type="button" id="km-run">Run to convergence</button><button class="btn ghost" type="button" id="km-init">New random start</button></div>
+  <svg class="viz" id="km-svg" viewBox="0 0 600 320" role="img" aria-label="Iris petals coloured by cluster with centroids"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> each step alternates <b>assign</b> (recolour points by nearest ✕) and <b>update</b> (move each ✕ to the mean of its colour). Inertia never goes up. Some random starts converge to a worse local optimum (try “New random start” with K = 3), which is why scikit-learn reruns it (<code>n_init=10</code>) and keeps the best. K-means never sees the species.</p>
+</figure>
+<figure class="widget" id="w-elbow">
+  <figcaption class="w-title">The elbow method: how many clusters?</figcaption>
+  <svg class="viz" id="el-svg" viewBox="0 0 600 260" role="img" aria-label="Inertia for K = 1 to 8"></svg>
+  <div class="tablewrap"><table id="el-t" class="small"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> computed live with all four features and 10 seeded restarts per K. More clusters <i>always</i> lower inertia (681.4 → 152.3 → 78.9 → 57.2, as in the lecture), so you can't just minimise it. Choose K at the “elbow”, where another cluster stops helping much: K = 3, matching the 3 species. The table compares the K = 3 clusters with the true species. Setosa is found perfectly; versicolor and virginica overlap, so some land in the “wrong” cluster (the lecture counts 134/150 matched).</p>
+</figure>
+<div class="callout recap"><b>Recap</b><p>K-means: assign to nearest centroid, move centroids to means, repeat. It minimises inertia; pick K with the elbow method, and remember it only sees distances, not labels.</p></div>
+
+<h2 id="rl">8. Reinforcement learning</h2>
+<p>No dataset of correct answers. An <b>agent</b> in a <b>state</b> s takes an <b>action</b> a, the <b>environment</b> returns a <b>reward</b> r and a new state s′, and the agent gradually learns a <b>policy</b> π (which action to take in each state) that maximises <b>total reward over time</b>. Formally an MDP (S, A, P, R, γ); the return G<sub>t</sub> = Σ γᵏ r<sub>t+k+1</sub>, where the discount γ ∈ [0, 1) makes sooner rewards worth more.</p>
+<p><b>Q-learning</b> learns Q(s, a), the expected total reward of action a in state s:<br><b>Q(s, a) ← Q(s, a) + α [ r + γ · max<sub>a′</sub> Q(s′, a′) − Q(s, a) ]</b>.<br><b>Exploration vs exploitation</b>: an ε-greedy agent explores at random with probability ε and otherwise exploits the best-known action.</p>
+<figure class="widget" id="w-rl">
+  <figcaption class="w-title">Q-learning in a 4 × 4 grid world</figcaption>
+  <div class="controls"><label>α <input type="range" id="rl-a" min="0.05" max="1" step="0.05" value="0.1"> <span id="rl-av"></span></label>
+  <label>γ <input type="range" id="rl-g" min="0" max="0.99" step="0.01" value="0.9"> <span id="rl-gv"></span></label>
+  <label>ε <input type="range" id="rl-e" min="0" max="1" step="0.05" value="0.2"> <span id="rl-ev"></span></label></div>
+  <div class="controls"><button class="btn" type="button" id="rl-1">Train 1 episode</button><button class="btn ghost" type="button" id="rl-100">Train 100 episodes</button><button class="btn ghost" type="button" id="rl-r">Reset Q to 0</button></div>
+  <svg class="viz" id="rl-svg" viewBox="0 0 320 320" style="max-width:340px" role="img" aria-label="Grid world showing learned best action in each cell"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> S = start, G = goal (+1 reward, episode ends), ▓ = walls; every other move earns 0 (the overview's grid). At first all Q-values are 0 and the arrows are arbitrary. The reward slowly propagates <i>backwards</i> from G through the γ·max Q′ term, and shading shows max Q growing near the goal. With γ = 0 the agent is short-sighted and only the cells next to G learn anything. With ε = 0 it may never discover better routes.</p>
+</figure>
+
+<h2 id="eval">9. Evaluating classifiers</h2>
+<p>Accuracy alone can mislead. The <b>confusion matrix</b> shows exactly where the model goes wrong: rows = truth, columns = prediction, and the diagonal holds the correct predictions. For one class treated as “positive”:</p>
+<ul><li><b>TP</b>: positive, correctly predicted positive · <b>FN</b>: positive the model missed · <b>FP</b>: negative wrongly called positive · <b>TN</b>: negative correctly predicted negative.</li></ul>
+<div class="tablewrap"><table>
+<tr><th>Metric</th><th>Formula</th><th>Question it answers</th><th>Trust it when…</th></tr>
+<tr><td>Accuracy</td><td>(TP + TN) / total</td><td>How often is it right overall?</td><td>Classes are balanced and all errors cost the same (like Iris)</td></tr>
+<tr><td>Precision</td><td>TP / (TP + FP)</td><td>When it says positive, how often is it right?</td><td>False positives are costly (a spam filter hiding a real email)</td></tr>
+<tr><td>Recall (sensitivity)</td><td>TP / (TP + FN)</td><td>Of all real positives, how many did it find?</td><td>False negatives are costly (missing a disease in screening)</td></tr>
+<tr><td>F1-score</td><td>2PR / (P + R)</td><td>Balance of precision and recall (harmonic mean)</td><td>Classes are imbalanced and you need both</td></tr>
+</table></div>
+<figure class="widget" id="w-cm">
+  <figcaption class="w-title">Confusion-matrix calculator</figcaption>
+  <div class="controls small">Presets:
+    <button class="pill" type="button" data-cm="40,10,5,45">Spam, 100 emails (overview)</button>
+    <button class="pill" type="button" data-cm="10,0,2,18">Iris KNN: Versicolor as positive (lecture)</button>
+    <button class="pill" type="button" data-cm="4,1,1,4">sklearn example (10 labels)</button>
+    <button class="pill" type="button" data-cm="0,1,0,99">“Always not spam” (week 8)</button>
+  </div>
+  <div class="row">
+    <table class="small" style="width:auto"><tr><th></th><th>Predicted +</th><th>Predicted −</th></tr>
+    <tr><th>Actual +</th><td><label>TP <input type="number" id="cm-tp" min="0" value="40" style="width:64px"></label></td><td><label>FN <input type="number" id="cm-fn" min="0" value="10" style="width:64px"></label></td></tr>
+    <tr><th>Actual −</th><td><label>FP <input type="number" id="cm-fp" min="0" value="5" style="width:64px"></label></td><td><label>TN <input type="number" id="cm-tn" min="0" value="45" style="width:64px"></label></td></tr></table>
+    <svg class="viz" id="cm-svg" viewBox="0 0 300 150" style="flex:1;min-width:240px" role="img" aria-label="Bars for accuracy, precision, recall and F1"></svg>
+  </div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> spam preset: accuracy 0.85, precision 40/45 = 0.889, recall 40/50 = 0.80, F1 ≈ 0.842 (the overview rounds to 0.84). Iris preset: accuracy 0.933, precision 0.833, recall 1.000, F1 0.909, matching the lecture's classification report. The last preset scores 99% accuracy while catching <b>zero</b> spam: accuracy hides failure on a rare class.</p>
+</figure>
+<div class="callout recap"><b>Key takeaways</b><ul>
+<li>ML learns rules from data (E) to improve at a task (T), measured by P.</li>
+<li>Features X are independent inputs; the target y is the dependent output.</li>
+<li>Pipeline: define → collect → explore → clean → engineer → split &amp; scale → train → evaluate. Split before scaling; fit the scaler on training data only.</li>
+<li>Linear regression: ŷ = β₀ + β₁x, fitted by minimising MSE with OLS or gradient descent.</li>
+<li>Decision trees: recursive splits chosen by lowest weighted Gini; limit depth to avoid overfitting.</li>
+<li>K-means: assign to nearest centroid, update means, pick K with the elbow.</li>
+<li>Evaluation: read the confusion matrix; choose accuracy, precision, recall or F1 to suit the costs.</li></ul></div>
+
+<script>
+AAI.ready(function () {
+  var D = window.IRIS, F = window.IRIS_FEATURES, SP = window.IRIS_SPECIES;
+  function col(j) { return D.map(function (r) { return r[j]; }); }
+  function mean(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function sd(a) { var m = mean(a); return Math.sqrt(mean(a.map(function (v) { return (v - m) * (v - m); }))); }
+  function quantile(a, q) { var s = a.slice().sort(function (x, y) { return x - y; }), p = (s.length - 1) * q, lo = Math.floor(p); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (p - lo); }
+  function rangeOf(a) { return [Math.min.apply(null, a), Math.max.apply(null, a)]; }
+  function nice(lo, hi, n) { var step = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(step))), m = step / p; step = (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; var t = [], v = Math.ceil(lo / step) * step; for (; v <= hi + 1e-9; v += step) t.push(+v.toFixed(6)); return t; }
+
+  // ---- Iris explorer ----
+  (function () {
+    var W = AAI.$("#w-iris"), sx = AAI.$("#ir-x"), sy = AAI.$("#ir-y"), svg = AAI.$("#ir-svg");
+    F.forEach(function (f, i) { sx.appendChild(AAI.el("option", { value: i, text: f })); sy.appendChild(AAI.el("option", { value: i, text: f })); });
+    sx.value = 2; sy.value = 3;
+    function draw() { var i = +sx.value, j = +sy.value, xr = rangeOf(col(i)), yr = rangeOf(col(j)); AAI.clear(svg);
+      var a = AAI.axes(svg, { x0: Math.floor(xr[0]), x1: Math.ceil(xr[1]), y0: Math.floor(yr[0]), y1: Math.ceil(yr[1]), left: 44, right: 10, top: 10, bottom: 36, width: 600, height: 340, xticks: nice(Math.floor(xr[0]), Math.ceil(xr[1]), 6), yticks: nice(Math.floor(yr[0]), Math.ceil(yr[1]), 5), xlabel: F[i], ylabel: F[j] });
+      D.forEach(function (r, k) { var c = AAI.svg("circle", { cx: a.x(r[i]), cy: a.y(r[j]), r: 5, class: "dot c" + (r[4] + 1), opacity: 0.85 }, svg); AAI.svg("title", { text: "#" + (k + 1) + " " + SP[r[4]] + ": " + F[i] + " " + r[i] + ", " + F[j] + " " + r[j] }, c); });
+      var sep = [0, 1, 2].map(function (s) { var v = D.filter(function (r) { return r[4] === s; }).map(function (r) { return r[i]; }); return SP[s] + " " + rangeOf(v).join("–"); });
+      AAI.live(W, "Range of " + F[i] + " by species: " + sep.join(" · ") + "."); }
+    sx.addEventListener("change", draw); sy.addEventListener("change", draw); draw();
+  })();
+
+  // ---- outliers ----
+  (function () {
+    var W = AAI.$("#w-out"), svg = AAI.$("#out-svg"), v = col(1), m = mean(v), s = sd(v);
+    function draw() { var zc = +AAI.$("#out-z").value, k = +AAI.$("#out-k").value; AAI.$("#out-zv").textContent = zc.toFixed(1); AAI.$("#out-kv").textContent = k.toFixed(1);
+      var q1 = quantile(v, 0.25), q3 = quantile(v, 0.75), iqr = q3 - q1, lo = q1 - k * iqr, hi = q3 + k * iqr, zl = m - zc * s, zh = m + zc * s;
+      AAI.clear(svg); var x = AAI.scale(1.5, 4.8, 30, 580);
+      [2, 2.5, 3, 3.5, 4, 4.5].forEach(function (t) { AAI.svg("text", { x: x(t), y: 192, "text-anchor": "middle", text: t }, svg); AAI.svg("line", { x1: x(t), x2: x(t), y1: 20, y2: 175, class: "grid" }, svg); });
+      AAI.svg("text", { x: 30, y: 14, text: "IQR box & fences (top) · z-score band (bottom) · sepal width (cm)" }, svg);
+      AAI.svg("rect", { x: x(q1), y: 30, width: x(q3) - x(q1), height: 30, class: "node visited" }, svg);
+      AAI.svg("line", { x1: x(quantile(v, 0.5)), x2: x(quantile(v, 0.5)), y1: 30, y2: 60, class: "edge" }, svg);
+      [lo, hi].forEach(function (f) { AAI.svg("line", { x1: x(f), x2: x(f), y1: 22, y2: 68, class: "edge pruned" }, svg); });
+      AAI.svg("rect", { x: x(zl), y: 130, width: x(zh) - x(zl), height: 30, class: "node frontier" }, svg);
+      var nI = 0, nZ = 0, rnd = AAI.rng(3);
+      v.forEach(function (w, i) { var fi = w < lo || w > hi, fz = Math.abs((w - m) / s) > zc; if (fi) nI++; if (fz) nZ++;
+        var jy = rnd() * 40;
+        var c = AAI.svg("circle", { cx: x(w), cy: 75 + jy, r: fi || fz ? 5 : 3, class: "dot " + (fi && fz ? "c8" : fi ? "c2" : fz ? "c7" : "c1"), opacity: fi || fz ? 1 : 0.5 }, svg);
+        AAI.svg("title", { text: "#" + (i + 1) + " sepal width " + w + " · z = " + ((w - m) / s).toFixed(2) + (fi ? " · IQR outlier" : "") + (fz ? " · z outlier" : "") }, c); });
+      AAI.live(W, "Q1 = " + q1.toFixed(2) + ", Q3 = " + q3.toFixed(2) + ", IQR = " + iqr.toFixed(2) + " → fences " + lo.toFixed(2) + " and " + hi.toFixed(2) + ": <b>" + nI + "</b> flagged by IQR. Mean " + m.toFixed(2) + ", sd " + s.toFixed(2) + " → |z| > " + zc.toFixed(1) + " flags <b>" + nZ + "</b>. (Orange = IQR only, violet = z only, red = both.)"); }
+    AAI.$("#out-z").addEventListener("input", draw); AAI.$("#out-k").addEventListener("input", draw); draw();
+  })();
+
+  // ---- split ----
+  (function () {
+    var W = AAI.$("#w-split"), svg = AAI.$("#sp-svg");
+    function draw() { var t = +AAI.$("#sp-t").value, v = +AAI.$("#sp-v").value; AAI.$("#sp-tv").textContent = t.toFixed(2); AAI.$("#sp-vv").textContent = v.toFixed(2);
+      var nTest = Math.ceil(150 * t - 1e-9), nTemp = 150 - nTest, nVal = Math.ceil(nTemp * v - 1e-9), nTr = nTemp - nVal;
+      AAI.clear(svg); var x = AAI.scale(0, 150, 20, 580), segs = [["Training", nTr, "c1"], ["Validation", nVal, "c4"], ["Test", nTest, "c2"]], at = 0;
+      segs.forEach(function (s) { AAI.svg("rect", { x: x(at) + 1, y: 30, width: Math.max(0, x(at + s[1]) - x(at) - 2), height: 44, rx: 4, class: s[2] }, svg); AAI.svg("text", { x: (x(at) + x(at + s[1])) / 2, y: 92, "text-anchor": "middle", class: "ink", text: s[0] + " " + s[1] }, svg); AAI.svg("text", { x: (x(at) + x(at + s[1])) / 2, y: 108, "text-anchor": "middle", text: Math.round(100 * s[1] / 150) + "%" }, svg); at += s[1]; });
+      AAI.svg("text", { x: 20, y: 20, text: "X_temp = training + validation = " + nTemp + " flowers" }, svg);
+      AAI.live(W, "1st call: 150 → test " + nTest + " + temp " + nTemp + ". 2nd call: temp " + nTemp + " → validation " + nVal + " + training " + nTr + ". With stratify, each subset keeps ≈ ⅓ of each species (e.g. " + (nTest / 3).toFixed(1) + " of each in test)."); }
+    AAI.$("#sp-t").addEventListener("input", draw); AAI.$("#sp-v").addEventListener("input", draw); draw();
+  })();
+
+  // ---- scaling ----
+  (function () {
+    var W = AAI.$("#w-scale"), svg = AAI.$("#sc-svg"), cols = [0, 1, 2, 3].map(col), ms = cols.map(mean), ss = cols.map(sd), rs = cols.map(rangeOf);
+    function tf(j, v, m) { return m === "z" ? (v - ms[j]) / ss[j] : m === "mm" ? (v - rs[j][0]) / (rs[j][1] - rs[j][0]) : v; }
+    function draw() { var i = +AAI.$("#sc-i").value - 1, m = AAI.$("#sc-m").value; AAI.$("#sc-iv").textContent = (i + 1) + " (" + SP[D[i][4]] + ")";
+      var lo = m === "z" ? -3 : 0, hi = m === "z" ? 3.2 : m === "mm" ? 1 : 8; AAI.clear(svg); var x = AAI.scale(lo, hi, 150, 585);
+      nice(lo, hi, 6).forEach(function (t) { AAI.svg("line", { x1: x(t), x2: x(t), y1: 5, y2: 165, class: "grid" }, svg); AAI.svg("text", { x: x(t), y: 182, "text-anchor": "middle", text: t }, svg); });
+      [0, 1, 2, 3].forEach(function (j) { var y = 25 + j * 40; AAI.svg("text", { x: 4, y: y + 4, class: "ink", text: F[j].replace(" (cm)", "") }, svg);
+        cols[j].forEach(function (v) { AAI.svg("circle", { cx: x(tf(j, v, m)), cy: y, r: 3, class: "c1", opacity: 0.25 }, svg); });
+        AAI.svg("circle", { cx: x(tf(j, D[i][j], m)), cy: y, r: 7, class: "dot c2" }, svg); });
+      var t = AAI.clear(AAI.$("#sc-t")); t.appendChild(AAI.el("tr", {}, [""].concat(F.map(function (f) { return f.replace(" (cm)", ""); })).map(function (h) { return AAI.el("th", { text: h }); })));
+      [["Raw (cm)", "raw", 1], ["Standardised (z)", "z", 2], ["Min–max [0,1]", "mm", 2]].forEach(function (r) { t.appendChild(AAI.el("tr", {}, [AAI.el("td", { text: r[0] })].concat([0, 1, 2, 3].map(function (j) { return AAI.el("td", { class: "num", text: AAI.fmt(tf(j, D[i][j], r[1]), r[2]) }); })))); });
+      AAI.live(W, "Means μ = " + ms.map(function (v) { return v.toFixed(2); }).join(", ") + "; sd σ = " + ss.map(function (v) { return v.toFixed(2); }).join(", ") + " (fitted here on all 150; in practice, on the training set only)."); }
+    AAI.$("#sc-i").addEventListener("input", draw); AAI.$("#sc-m").addEventListener("change", draw); draw();
+  })();
+
+  // ---- linear regression ----
+  (function () {
+    var W = AAI.$("#w-lr"), svg = AAI.$("#lr-svg"), msvg = AAI.$("#lr-mse");
+    var sets = { iris: { x: col(2), y: col(3), xr: [0, 7.5], yr: [-0.5, 3], b0: [-1.5, 1.5], b1: [-0.2, 1], xl: "petal length (cm)", yl: "petal width (cm)" },
+      five: { x: [1.4, 3.5, 3.8, 5.1, 5.6], y: [0.2, 1.0, 1.1, 2.0, 2.4], xr: [0, 7], yr: [-1, 3], b0: [-2, 1.5], b1: [-0.2, 1.2], xl: "petal length (cm)", yl: "petal width (cm)" },
+      toy: { x: [1, 2, 3, 4, 5], y: [3, 5, 4, 8, 9], xr: [0, 6], yr: [0, 12], b0: [-2, 5], b1: [-0.5, 3], xl: "X", yl: "Y" } };
+    function ols(d) { var mx = mean(d.x), my = mean(d.y), num = 0, den = 0; d.x.forEach(function (x, i) { num += (x - mx) * (d.y[i] - my); den += (x - mx) * (x - mx); }); var b1 = num / den; return [my - b1 * mx, b1, num, den, mx, my]; }
+    function mse(d, b0, b1) { var s = 0; d.x.forEach(function (x, i) { var e = d.y[i] - (b0 + b1 * x); s += e * e; }); return s / d.x.length; }
+    function setRanges(d) { var a = AAI.$("#lr-b0"), b = AAI.$("#lr-b1"); a.min = d.b0[0]; a.max = d.b0[1]; b.min = d.b1[0]; b.max = d.b1[1]; a.value = 0; b.value = (d.b1[0] + d.b1[1]) / 3; }
+    function draw() { var d = sets[AAI.$("#lr-d").value], b0 = +AAI.$("#lr-b0").value, b1 = +AAI.$("#lr-b1").value, o = ols(d);
+      AAI.$("#lr-b0v").textContent = b0.toFixed(2); AAI.$("#lr-b1v").textContent = b1.toFixed(3);
+      AAI.clear(svg); var a = AAI.axes(svg, { x0: d.xr[0], x1: d.xr[1], y0: d.yr[0], y1: d.yr[1], left: 40, right: 10, top: 10, bottom: 36, width: 420, height: 300, xticks: nice(d.xr[0], d.xr[1], 6), yticks: nice(d.yr[0], d.yr[1], 5), xlabel: d.xl, ylabel: d.yl });
+      if (AAI.$("#lr-res").checked) d.x.forEach(function (x, i) { AAI.svg("line", { x1: a.x(x), x2: a.x(x), y1: a.y(d.y[i]), y2: a.y(b0 + b1 * x), class: "edge pruned", style: "stroke-dasharray:none;opacity:.5" }, svg); });
+      d.x.forEach(function (x, i) { var c = AAI.svg("circle", { cx: a.x(x), cy: a.y(d.y[i]), r: d.x.length > 10 ? 4 : 6, class: "dot c1", opacity: 0.8 }, svg); AAI.svg("title", { text: "x " + x + ", y " + d.y[i] + ", residual " + (d.y[i] - (b0 + b1 * x)).toFixed(2) }, c); });
+      AAI.svg("line", { x1: a.x(d.xr[0]), y1: a.y(b0 + b1 * d.xr[0]), x2: a.x(d.xr[1]), y2: a.y(b0 + b1 * d.xr[1]), class: "line l8" }, svg);
+      // mse vs slope
+      AAI.clear(msvg); var bs = [], mx = 0; for (var k = 0; k <= 60; k++) { var bb = d.b1[0] + (d.b1[1] - d.b1[0]) * k / 60; var mm = mse(d, b0, bb); bs.push([bb, mm]); mx = Math.max(mx, mm); }
+      var cap = Math.min(mx, Math.max(mse(d, b0, b1), 1e-3) * 6 + mse(d, o[0], o[1]) * 2, mx), A2 = AAI.axes(msvg, { x0: d.b1[0], x1: d.b1[1], y0: 0, y1: cap, left: 44, right: 8, top: 10, bottom: 36, width: 260, height: 300, xticks: nice(d.b1[0], d.b1[1], 4), yticks: nice(0, cap, 4), xlabel: "slope β₁", ylabel: "MSE" });
+      AAI.svg("polyline", { points: bs.filter(function (p) { return p[1] <= cap * 1.05; }).map(function (p) { return A2.x(p[0]) + "," + A2.y(p[1]); }).join(" "), class: "line l1" }, msvg);
+      var cur = mse(d, b0, b1); if (cur <= cap) AAI.svg("circle", { cx: A2.x(b1), cy: A2.y(cur), r: 6, class: "dot c2" }, msvg);
+      AAI.live(W, "Your line ŷ = " + AAI.fmt(b0, 2) + " + " + AAI.fmt(b1, 3) + "x → <b>MSE = " + AAI.fmt(cur, 4) + "</b>. OLS: β₁ = " + AAI.fmt(o[2], 3) + " / " + AAI.fmt(o[3], 3) + " = <b>" + AAI.fmt(o[1], 3) + "</b>, β₀ = " + AAI.fmt(o[5], 2) + " − " + AAI.fmt(o[1], 3) + " × " + AAI.fmt(o[4], 2) + " = <b>" + AAI.fmt(o[0], 3) + "</b> (MSE " + AAI.fmt(mse(d, o[0], o[1]), 4) + ")."); }
+    AAI.$("#lr-ols").addEventListener("click", function () { var o = ols(sets[AAI.$("#lr-d").value]); AAI.$("#lr-b0").value = o[0]; AAI.$("#lr-b1").value = o[1]; draw(); });
+    AAI.$("#lr-d").addEventListener("change", function () { setRanges(sets[AAI.$("#lr-d").value]); draw(); });
+    ["#lr-b0", "#lr-b1"].forEach(function (id) { AAI.$(id).addEventListener("input", draw); }); AAI.$("#lr-res").addEventListener("change", draw);
+    setRanges(sets.iris); draw();
+  })();
+
+  // ---- gradient descent ----
+  (function () {
+    var W = AAI.$("#w-gd"), svg = AAI.$("#gd-svg"), S;
+    var alphas = { toy: [0.01, 0.05, 0.1, 0.2, 0.25], iris: [0.002, 0.02, 0.05, 0.07] }, def = { toy: 0.05, iris: 0.02 };
+    function fillA() { var p = AAI.$("#gd-p").value, s = AAI.clear(AAI.$("#gd-a")); alphas[p].forEach(function (a) { s.appendChild(AAI.el("option", { value: a, text: a })); }); s.value = def[p]; }
+    var toyX = [1, 2, 3], toyY = [2, 4, 6], ix = col(2), iy = col(3);
+    function loss(p) { var xs = S.p === "toy" ? toyX : ix, ys = S.p === "toy" ? toyY : iy, s = 0; xs.forEach(function (x, i) { var e = (S.p === "toy" ? p[1] * x : p[0] + p[1] * x) - ys[i]; s += e * e; }); return s / xs.length; }
+    function grad(p) { var xs = S.p === "toy" ? toyX : ix, ys = S.p === "toy" ? toyY : iy, g0 = 0, g1 = 0, n = xs.length; xs.forEach(function (x, i) { var e = (S.p === "toy" ? p[1] * x : p[0] + p[1] * x) - ys[i]; g0 += e; g1 += e * x; }); return [S.p === "toy" ? 0 : 2 * g0 / n, 2 * g1 / n]; }
+    function reset() { S = { p: AAI.$("#gd-p").value, a: +AAI.$("#gd-a").value, prm: [0, 0], it: 0, hist: [], lastG: null }; S.hist.push(loss(S.prm)); draw(); }
+    function step(n) { for (var k = 0; k < n; k++) { var g = grad(S.prm); S.lastG = g; S.prm = [S.prm[0] - S.a * g[0], S.prm[1] - S.a * g[1]]; S.it++; var L = loss(S.prm); S.hist.push(L); if (!isFinite(L) || L > 1e12) break; } draw(); }
+    function draw() { AAI.clear(svg); var h = S.hist.map(function (v) { return Math.log10(Math.max(Math.min(v, 1e12), 1e-6)); }), n = Math.max(h.length - 1, 10);
+      var lo = Math.floor(Math.min.apply(null, h.concat([-3]))), hi = Math.ceil(Math.max.apply(null, h.concat([1])));
+      var a = AAI.axes(svg, { x0: 0, x1: n, y0: lo, y1: hi, left: 46, right: 10, top: 10, bottom: 36, width: 360, height: 260, xticks: nice(0, n, 5), yticks: nice(lo, hi, 5), xlabel: "iteration", ylabel: "log₁₀ MSE" });
+      AAI.svg("polyline", { points: h.map(function (v, i) { return a.x(i) + "," + a.y(v); }).join(" "), class: "line l1" }, svg);
+      AAI.svg("circle", { cx: a.x(h.length - 1), cy: a.y(h[h.length - 1]), r: 5, class: "dot c2" }, svg);
+      var t = AAI.clear(AAI.$("#gd-t")), L = S.hist[S.hist.length - 1];
+      t.appendChild(AAI.el("tr", {}, ["", "value"].map(function (x) { return AAI.el("th", { text: x }); })));
+      (S.p === "toy" ? [["iteration", S.it], ["w", AAI.fmt(S.prm[1], 4)], ["last gradient dL/dw", S.lastG ? AAI.fmt(S.lastG[1], 3) : "—"], ["MSE", AAI.fmt(L, 4)]] : [["iteration", S.it], ["β₀", AAI.fmt(S.prm[0], 4)], ["β₁", AAI.fmt(S.prm[1], 4)], ["MSE", isFinite(L) && L < 1e9 ? AAI.fmt(L, 4) : "exploded"]]).forEach(function (r) { t.appendChild(AAI.el("tr", {}, [AAI.el("td", { text: r[0] }), AAI.el("td", { class: "num", text: r[1] })])); });
+      var div = !isFinite(L) || L > S.hist[0] * 10;
+      AAI.live(W, div ? "<span class='no'>Diverging!</span> α = " + S.a + " is too large: each step overshoots the minimum by more than the last." : S.it === 0 ? "Start at " + (S.p === "toy" ? "w = 0" : "β₀ = β₁ = 0") + " (MSE " + AAI.fmt(L, 4) + "). Take a step." : "After " + S.it + " steps with α = " + S.a + ": MSE = " + AAI.fmt(L, 5) + (S.hist.length > 2 && Math.abs(S.hist[S.hist.length - 2] - L) < 1e-7 ? " (converged)." : "."));
+      [1, 10, 100].forEach(function (k) { AAI.$("#gd-" + k).disabled = div; }); }
+    AAI.$("#gd-p").addEventListener("change", function () { fillA(); reset(); }); AAI.$("#gd-a").addEventListener("change", reset);
+    AAI.$("#gd-1").addEventListener("click", function () { step(1); }); AAI.$("#gd-10").addEventListener("click", function () { step(10); }); AAI.$("#gd-100").addEventListener("click", function () { step(100); }); AAI.$("#gd-r").addEventListener("click", reset);
+    fillA(); reset();
+  })();
+
+  // ---- gini ----
+  function gini(c) { var n = c[0] + c[1] + c[2]; if (!n) return 0; return 1 - (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]) / (n * n); }
+  function splitAt(rows, j, t) { var L = [0, 0, 0], R = [0, 0, 0]; rows.forEach(function (r) { (r[j] <= t ? L : R)[r[4]]++; }); var nL = L[0] + L[1] + L[2], nR = R[0] + R[1] + R[2], n = nL + nR; return { L: L, R: R, w: (nL / n) * gini(L) + (nR / n) * gini(R) }; }
+  function thresholds(rows, j) { var v = rows.map(function (r) { return r[j]; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { return a - b; }), t = []; for (var i = 1; i < v.length; i++) t.push((v[i - 1] + v[i]) / 2); return t; }
+  (function () {
+    var W = AAI.$("#w-gini"), svg = AAI.$("#gi-svg"), fs = AAI.$("#gi-f");
+    F.forEach(function (f, i) { fs.appendChild(AAI.el("option", { value: i, text: f })); }); fs.value = 2;
+    function setR() { var r = rangeOf(col(+fs.value)), s = AAI.$("#gi-t"); s.min = r[0]; s.max = r[1]; }
+    function best() { var j = +fs.value, b = null; thresholds(D, j).forEach(function (t) { var s = splitAt(D, j, t); if (!b || s.w < b[1] - 1e-12) b = [t, s.w]; }); return b; }
+    function draw() { var j = +fs.value, t = +AAI.$("#gi-t").value, r = rangeOf(col(j)), s = splitAt(D, j, t); AAI.$("#gi-tv").textContent = t.toFixed(2);
+      AAI.clear(svg); var x = AAI.scale(r[0] - 0.1, r[1] + 0.1, 50, 590), rnd = AAI.rng(5);
+      D.forEach(function (row) { AAI.svg("circle", { cx: x(row[j]), cy: 20 + row[4] * 28 + rnd() * 16, r: 3.5, class: "dot c" + (row[4] + 1), opacity: 0.8 }, svg); });
+      SP.forEach(function (n, k) { AAI.svg("text", { x: 4, y: 32 + k * 28, text: n.slice(0, 4) }, svg); });
+      var g = AAI.svg("g", { transform: "translate(0,105)" }, svg), ts = thresholds(D, j);
+      var a = AAI.axes(g, { x0: r[0] - 0.1, x1: r[1] + 0.1, y0: 0.3, y1: 0.7, left: 50, right: 10, top: 10, bottom: 32, width: 600, height: 195, xticks: nice(r[0], r[1], 7), yticks: [0.3, 0.4, 0.5, 0.6, 0.7], xlabel: F[j] + " threshold", ylabel: "weighted Gini" });
+      AAI.svg("polyline", { points: ts.map(function (tt) { var w = splitAt(D, j, tt).w; return a.x(tt) + "," + a.y(Math.min(0.7, w)); }).join(" "), class: "line l1" }, g);
+      AAI.svg("line", { x1: x(t), x2: x(t), y1: 10, y2: 290, class: "edge hot" }, svg);
+      AAI.svg("circle", { cx: a.x(t), cy: a.y(Math.min(0.7, s.w)), r: 6, class: "dot c2" }, g);
+      var T = AAI.clear(AAI.$("#gi-t2")); T.appendChild(AAI.el("tr", {}, ["Node", "Setosa / Versicolor / Virginica", "n", "Gini"].map(function (h) { return AAI.el("th", { text: h }); })));
+      [["Parent", [50, 50, 50]], ["Left (≤ " + t.toFixed(2) + ")", s.L], ["Right (> " + t.toFixed(2) + ")", s.R]].forEach(function (row) { var n = row[1][0] + row[1][1] + row[1][2]; T.appendChild(AAI.el("tr", {}, [row[0], row[1].join(" / "), n, AAI.fmt(gini(row[1]), 3)].map(function (v) { return AAI.el("td", { text: v }); }))); });
+      AAI.live(W, "Weighted Gini = <b>" + AAI.fmt(s.w, 3) + "</b> · gain = 0.667 − " + AAI.fmt(s.w, 3) + " = <b>" + AAI.fmt(0.6667 - s.w, 3) + "</b>. Best for this feature: ≤ " + best()[0].toFixed(2) + " (weighted " + AAI.fmt(best()[1], 3) + ")."); }
+    fs.addEventListener("change", function () { setR(); AAI.$("#gi-t").value = best()[0]; draw(); }); AAI.$("#gi-t").addEventListener("input", draw);
+    AAI.$("#gi-best").addEventListener("click", function () { AAI.$("#gi-t").value = best()[0]; draw(); });
+    setR(); AAI.$("#gi-t").value = 2.45; draw();
+  })();
+
+  // ---- decision tree depth ----
+  (function () {
+    var W = AAI.$("#w-depth"), svg = AAI.$("#dt-svg"), seed = 42, train, test, res;
+    function split() { var rnd = AAI.rng(seed); train = []; test = []; [0, 1, 2].forEach(function (s) { var rows = D.filter(function (r) { return r[4] === s; }).slice(); for (var i = rows.length - 1; i > 0; i--) { var k = Math.floor(rnd() * (i + 1)), tmp = rows[i]; rows[i] = rows[k]; rows[k] = tmp; } test = test.concat(rows.slice(0, 10)); train = train.concat(rows.slice(10)); }); }
+    function counts(rows) { var c = [0, 0, 0]; rows.forEach(function (r) { c[r[4]]++; }); return c; }
+    function argmax(c) { return c.indexOf(Math.max.apply(null, c)); }
+    function grow(rows, d, maxD) { var c = counts(rows), node = { c: c, pred: argmax(c) }; if (d >= maxD || gini(c) === 0 || rows.length < 2) return node;
+      var b = null; for (var j = 0; j < 4; j++) thresholds(rows, j).forEach(function (t) { var s = splitAt(rows, j, t); if (!b || s.w < b.w - 1e-12) b = { j: j, t: t, w: s.w }; });
+      if (!b || b.w >= gini(c) - 1e-12) return node;
+      node.j = b.j; node.t = b.t; node.l = grow(rows.filter(function (r) { return r[b.j] <= b.t; }), d + 1, maxD); node.r = grow(rows.filter(function (r) { return r[b.j] > b.t; }), d + 1, maxD); return node; }
+    function pred(n, r) { while (n.l) n = r[n.j] <= n.t ? n.l : n.r; return n.pred; }
+    function acc(n, rows) { return rows.filter(function (r) { return pred(n, r) === r[4]; }).length / rows.length; }
+    function txt(n, pad) { if (!n.l) return pad + "→ " + SP[n.pred] + "  [" + n.c.join("/") + ", gini " + gini(n.c).toFixed(3) + "]\n"; return pad + F[n.j].replace(" (cm)", "") + " ≤ " + n.t.toFixed(2) + "?\n" + txt(n.l, pad + "  yes: ") + txt(n.r, pad + "  no:  "); }
+    function compute() { split(); res = []; for (var d = 1; d <= 7; d++) { var tr = grow(train, 0, d); res.push([d, acc(tr, train), acc(tr, test), tr]); } }
+    function draw() { var d = +AAI.$("#dt-d").value; AAI.$("#dt-dv").textContent = d; AAI.clear(svg);
+      var a = AAI.axes(svg, { x0: 1, x1: 7, y0: 0.6, y1: 1, left: 40, right: 10, top: 10, bottom: 36, width: 330, height: 240, xticks: [1, 2, 3, 4, 5, 6, 7], yticks: [0.6, 0.7, 0.8, 0.9, 1], xlabel: "max_depth", ylabel: "accuracy" });
+      [[1, "l1", "c1"], [2, "l2", "c2"]].forEach(function (s) { AAI.svg("polyline", { points: res.map(function (r) { return a.x(r[0]) + "," + a.y(r[s[0]]); }).join(" "), class: "line " + s[1] }, svg); res.forEach(function (r) { var c = AAI.svg("circle", { cx: a.x(r[0]), cy: a.y(r[s[0]]), r: r[0] === d ? 6 : 4, class: "dot " + s[2] }, svg); AAI.svg("title", { text: "depth " + r[0] + ": " + (s[0] === 1 ? "train " : "test ") + r[s[0]].toFixed(3) }, c); }); });
+      var r = res[d - 1]; AAI.$("#dt-rules").textContent = txt(r[3], "");
+      AAI.live(W, "Depth " + d + ": training accuracy <b>" + r[1].toFixed(3) + "</b> (" + Math.round(r[1] * 120) + "/120), test accuracy <b>" + r[2].toFixed(3) + "</b> (" + Math.round(r[2] * 30) + "/30). Split seed " + seed + "."); }
+    AAI.$("#dt-d").addEventListener("input", draw); AAI.$("#dt-seed").addEventListener("click", function () { seed++; compute(); draw(); });
+    compute(); draw();
+  })();
+
+  // ---- k-means ----
+  function kmeans(pts, K, rnd, maxIt) { var c = [], used = {}; while (c.length < K) { var i = Math.floor(rnd() * pts.length); if (!used[i]) { used[i] = 1; c.push(pts[i].slice()); } }
+    var asg = []; for (var it = 0; it < (maxIt || 100); it++) { var ch = false; pts.forEach(function (p, i) { var b = 0, bd = Infinity; c.forEach(function (q, k) { var d = 0; for (var j = 0; j < p.length; j++) d += (p[j] - q[j]) * (p[j] - q[j]); if (d < bd) { bd = d; b = k; } }); if (asg[i] !== b) { asg[i] = b; ch = true; } });
+      c = c.map(function (q, k) { var m = pts.filter(function (p, i) { return asg[i] === k; }); if (!m.length) return q; return q.map(function (v, j) { return mean(m.map(function (p) { return p[j]; })); }); }); if (!ch) break; }
+    var inr = 0; pts.forEach(function (p, i) { for (var j = 0; j < p.length; j++) inr += (p[j] - c[asg[i]][j]) * (p[j] - c[asg[i]][j]); }); return { c: c, a: asg, inertia: inr }; }
+  (function () {
+    var W = AAI.$("#w-km"), svg = AAI.$("#km-svg"), pts = D.map(function (r) { return [r[2], r[3]]; }), seed = 11, S;
+    function init() { var K = +AAI.$("#km-k").value, rnd = AAI.rng(seed), c = [], used = {}; AAI.$("#km-kv").textContent = K; while (c.length < K) { var i = Math.floor(rnd() * 150); if (!used[i]) { used[i] = 1; c.push(pts[i].slice()); } } S = { c: c, a: null, phase: "assign", it: 0, done: false }; draw(); }
+    function inertia() { if (!S.a) return null; var s = 0; pts.forEach(function (p, i) { var q = S.c[S.a[i]]; s += (p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]); }); return s; }
+    function step() { if (S.done) return; if (S.phase === "assign") { var na = pts.map(function (p) { var b = 0, bd = Infinity; S.c.forEach(function (q, k) { var d = (p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]); if (d < bd) { bd = d; b = k; } }); return b; });
+        if (S.a && na.join() === S.a.join()) { S.done = true; } S.a = na; S.phase = "update"; S.it++; }
+      else { S.c = S.c.map(function (q, k) { var m = pts.filter(function (p, i) { return S.a[i] === k; }); return m.length ? [mean(m.map(function (p) { return p[0]; })), mean(m.map(function (p) { return p[1]; }))] : q; }); S.phase = "assign"; }
+      draw(); }
+    function draw() { AAI.clear(svg); var a = AAI.axes(svg, { x0: 0, x1: 7.5, y0: 0, y1: 2.7, left: 40, right: 10, top: 10, bottom: 36, width: 600, height: 320, xticks: [0, 1, 2, 3, 4, 5, 6, 7], yticks: [0, 0.5, 1, 1.5, 2, 2.5], xlabel: "petal length (cm)", ylabel: "petal width (cm)" });
+      pts.forEach(function (p, i) { AAI.svg("circle", { cx: a.x(p[0]), cy: a.y(p[1]), r: 4.5, class: "dot " + (S.a ? "c" + (S.a[i] + 1) : ""), style: S.a ? "" : "fill:var(--ink-3)", opacity: 0.8 }, svg); });
+      S.c.forEach(function (q, k) { var x = a.x(q[0]), y = a.y(q[1]); AAI.svg("path", { d: "M" + (x - 9) + " " + (y - 9) + "L" + (x + 9) + " " + (y + 9) + "M" + (x + 9) + " " + (y - 9) + "L" + (x - 9) + " " + (y + 9), style: "stroke:var(--ink);stroke-width:4" }, svg); AAI.svg("text", { x: x + 11, y: y - 8, class: "ink", text: "C" + (k + 1) }, svg); });
+      var inr = inertia(); AAI.live(W, S.done ? "<span class='ok'>Converged</span> after " + S.it + " assignment rounds: assignments stopped changing. Inertia (2 features) = <b>" + inr.toFixed(2) + "</b>." : !S.a ? "Centroids placed at " + S.c.length + " random flowers. Next: <b>assign</b> every flower to its nearest centroid." : "Round " + S.it + ". Next: <b>" + S.phase + "</b>" + (S.phase === "update" ? " (move each ✕ to the mean of its points)" : " (recolour by nearest ✕)") + ". Inertia = " + inr.toFixed(2) + ".");
+      AAI.$("#km-step").disabled = S.done; }
+    AAI.$("#km-step").addEventListener("click", step); AAI.$("#km-run").addEventListener("click", function () { for (var i = 0; i < 200 && !S.done; i++) step(); });
+    AAI.$("#km-init").addEventListener("click", function () { seed++; init(); }); AAI.$("#km-k").addEventListener("input", init); init();
+  })();
+  (function () {
+    var W = AAI.$("#w-elbow"), svg = AAI.$("#el-svg"), pts = D.map(function (r) { return r.slice(0, 4); }), res = [], best3 = null;
+    for (var K = 1; K <= 8; K++) { var rnd = AAI.rng(100 + K), b = null; for (var n = 0; n < 10; n++) { var r = kmeans(pts, K, rnd, 300); if (!b || r.inertia < b.inertia) b = r; } res.push([K, b.inertia]); if (K === 3) best3 = b; }
+    var a = AAI.axes(svg, { x0: 1, x1: 8, y0: 0, y1: 700, left: 50, right: 10, top: 10, bottom: 36, width: 600, height: 260, xticks: [1, 2, 3, 4, 5, 6, 7, 8], yticks: [0, 100, 200, 300, 400, 500, 600, 700], xlabel: "number of clusters K", ylabel: "inertia (WCSS)" });
+    AAI.svg("polyline", { points: res.map(function (r) { return a.x(r[0]) + "," + a.y(r[1]); }).join(" "), class: "line l1" }, svg);
+    res.forEach(function (r) { var c = AAI.svg("circle", { cx: a.x(r[0]), cy: a.y(r[1]), r: r[0] === 3 ? 7 : 4.5, class: "dot " + (r[0] === 3 ? "c2" : "c1") }, svg); AAI.svg("title", { text: "K=" + r[0] + ": inertia " + r[1].toFixed(1) }, c); });
+    AAI.svg("text", { x: a.x(3) + 10, y: a.y(res[2][1]) - 10, class: "ink", text: "elbow K = 3 (" + res[2][1].toFixed(1) + ")" }, svg);
+    var t = AAI.$("#el-t"), tab = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; best3.a.forEach(function (k, i) { tab[k][D[i][4]]++; });
+    var order = [0, 1, 2].sort(function (p, q) { var ap = tab[p].indexOf(Math.max.apply(null, tab[p])), aq = tab[q].indexOf(Math.max.apply(null, tab[q])); return ap - aq; });
+    t.appendChild(AAI.el("tr", {}, ["Cluster (K = 3)"].concat(SP).map(function (h) { return AAI.el("th", { text: h }); })));
+    var matched = 0; order.forEach(function (k, row) { matched += Math.max.apply(null, tab[k]); t.appendChild(AAI.el("tr", {}, [AAI.el("td", { text: "Cluster " + (row + 1) })].concat(tab[k].map(function (v) { return AAI.el("td", { class: "num", text: v }); })))); });
+    AAI.live(W, "Inertia: " + res.map(function (r) { return "K=" + r[0] + " " + r[1].toFixed(1); }).join(" · ") + ". With K = 3, " + matched + "/150 flowers fall in the cluster dominated by their own species.");
+  })();
+
+  // ---- Q-learning ----
+  (function () {
+    var W = AAI.$("#w-rl"), svg = AAI.$("#rl-svg"), N = 4, walls = { 5: 1, 10: 1 }, G = 15, Q, ep, rnd, lastSteps = [];
+    var MV = [[-1, 0, "↑"], [1, 0, "↓"], [0, -1, "←"], [0, 1, "→"]];
+    function reset() { Q = []; for (var s = 0; s < 16; s++) Q.push([0, 0, 0, 0]); ep = 0; rnd = AAI.rng(9); lastSteps = []; draw(); }
+    function move(s, a) { var r = Math.floor(s / N) + MV[a][0], c = s % N + MV[a][1]; if (r < 0 || r >= N || c < 0 || c >= N) return s; var ns = r * N + c; return walls[ns] ? s : ns; }
+    function argmax(q) { var m = Math.max.apply(null, q), b = []; q.forEach(function (v, i) { if (v === m) b.push(i); }); return b[Math.floor(rnd() * b.length)]; }
+    function episode() { var al = +AAI.$("#rl-a").value, g = +AAI.$("#rl-g").value, e = +AAI.$("#rl-e").value, s = 0, n = 0;
+      while (s !== G && n < 200) { var a = rnd() < e ? Math.floor(rnd() * 4) : argmax(Q[s]), ns = move(s, a), r = ns === G ? 1 : 0, best = ns === G ? 0 : Math.max.apply(null, Q[ns]);
+        Q[s][a] += al * (r + g * best - Q[s][a]); s = ns; n++; }
+      ep++; lastSteps.push(n); if (lastSteps.length > 20) lastSteps.shift(); }
+    function draw() { ["a", "g", "e"].forEach(function (k) { AAI.$("#rl-" + k + "v").textContent = AAI.$("#rl-" + k).value; });
+      AAI.clear(svg); var cs = 76;
+      for (var s = 0; s < 16; s++) { var r = Math.floor(s / N), c = s % N, x = 8 + c * cs, y = 8 + r * cs, mq = Math.max.apply(null, Q[s]);
+        AAI.svg("rect", { x: x, y: y, width: cs - 4, height: cs - 4, rx: 6, class: walls[s] ? "" : "node", style: walls[s] ? "fill:var(--ink-3)" : "" }, svg);
+        if (!walls[s] && s !== G) AAI.svg("rect", { x: x, y: y, width: cs - 4, height: cs - 4, rx: 6, style: "fill:var(--s3)", opacity: Math.min(0.85, mq * 0.9) }, svg);
+        var label = walls[s] ? "▓" : s === G ? "G" : (s === 0 ? "S " : "") + (mq > 0 ? MV[Q[s].indexOf(mq)][2] : "·");
+        AAI.svg("text", { x: x + (cs - 4) / 2, y: y + cs / 2 + 2, "text-anchor": "middle", class: "ink", text: label, style: "font-size:22px" }, svg);
+        if (!walls[s] && s !== G) AAI.svg("text", { x: x + 5, y: y + cs - 10, text: mq.toFixed(2), style: "font-size:10px" }, svg); }
+      var avg = lastSteps.length ? (lastSteps.reduce(function (a, b) { return a + b; }, 0) / lastSteps.length).toFixed(1) : "—";
+      AAI.live(W, "Episodes trained: <b>" + ep + "</b> · average steps to reach G over the last " + lastSteps.length + " episodes: <b>" + avg + "</b> (the shortest path is 6). Numbers show max<sub>a</sub> Q(s, a)."); }
+    AAI.$("#rl-1").addEventListener("click", function () { episode(); draw(); }); AAI.$("#rl-100").addEventListener("click", function () { for (var i = 0; i < 100; i++) episode(); draw(); });
+    AAI.$("#rl-r").addEventListener("click", reset); ["a", "g", "e"].forEach(function (k) { AAI.$("#rl-" + k).addEventListener("input", draw); }); reset();
+  })();
+
+  // ---- confusion matrix ----
+  (function () {
+    var W = AAI.$("#w-cm"), svg = AAI.$("#cm-svg"), ids = ["tp", "fn", "fp", "tn"];
+    function draw() { var v = ids.map(function (k) { return Math.max(0, +AAI.$("#cm-" + k).value || 0); }), tp = v[0], fn = v[1], fp = v[2], tn = v[3], n = tp + fn + fp + tn;
+      var acc = n ? (tp + tn) / n : NaN, pr = tp + fp ? tp / (tp + fp) : NaN, rc = tp + fn ? tp / (tp + fn) : NaN, f1 = pr + rc ? 2 * pr * rc / (pr + rc) : NaN;
+      AAI.clear(svg); var m = [["Accuracy", acc], ["Precision", pr], ["Recall", rc], ["F1", f1]], x = AAI.scale(0, 1, 80, 280);
+      m.forEach(function (r, i) { var y = 12 + i * 34; AAI.svg("text", { x: 74, y: y + 15, "text-anchor": "end", class: "ink", text: r[0] }, svg); AAI.svg("rect", { x: 80, y: y, width: 200, height: 22, rx: 4, style: "fill:var(--surface-2)" }, svg);
+        if (isFinite(r[1])) AAI.svg("rect", { x: 80, y: y, width: Math.max(2, x(r[1]) - 80), height: 22, rx: 4, class: "c1" }, svg); AAI.svg("text", { x: 86, y: y + 15, class: isFinite(r[1]) && r[1] > 0.2 ? "on-accent" : "ink", text: isFinite(r[1]) ? r[1].toFixed(3) : "undefined" }, svg); });
+      AAI.live(W, "Accuracy = (" + tp + " + " + tn + ") / " + n + " = <b>" + AAI.fmt(acc, 3) + "</b> · Precision = " + tp + " / (" + tp + " + " + fp + ") = <b>" + (isFinite(pr) ? pr.toFixed(3) : "undefined (no positive predictions)") + "</b> · Recall = " + tp + " / (" + tp + " + " + fn + ") = <b>" + (isFinite(rc) ? rc.toFixed(3) : "undefined") + "</b> · F1 = <b>" + (isFinite(f1) ? f1.toFixed(3) : "undefined") + "</b>"); }
+    AAI.$$("#w-cm [data-cm]").forEach(function (b) { b.addEventListener("click", function () { var v = b.getAttribute("data-cm").split(","); ids.forEach(function (k, i) { AAI.$("#cm-" + k).value = v[i]; }); draw(); }); });
+    ids.forEach(function (k) { AAI.$("#cm-" + k).addEventListener("input", draw); }); draw();
+  })();
+});
+</script>
+</main>
+</body>
+</html>

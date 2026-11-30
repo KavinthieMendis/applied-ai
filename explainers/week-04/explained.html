@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 4 · Agents &amp; Environments — explained simply</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="4" data-kind="explained">
+<main class="content">
+<p class="tag">Week 4 · Lecture: Agents and Environments (Russell &amp; Norvig ch. 2–3)</p>
+<h1>Agents &amp; environments, explained simply</h1>
+<p class="lede">What an “agent” is, what makes one rational, how to describe its task (PEAS) and its world (six environment dimensions), the five classic agent designs, and how to turn a goal into a problem a search algorithm can solve.</p>
+<p class="small muted">Source: <code>weeks/week-04-agents-and-environments/lecture/Lecture-04-Agents-and-Environments.pdf</code> (the PDF's title slide says “Lecture 2”; the module schedule puts it in week 4). Notebook: <code>tutorial/Agents.ipynb</code>.</p>
+
+<div class="callout analogy"><b>The analogy for this page: a robot vacuum</b>
+<p>A robot vacuum is the simplest agent you own. It <b>senses</b> (bump sensor, dirt sensor), <b>decides</b>, and <b>acts</b> (move, suck). Everything this week, up to today's coding agents, is that same loop with better senses, better decisions and bigger consequences.</p></div>
+
+<h2 id="agent">1. Agents and the agent function</h2>
+<p>An <b>agent</b> is anything that <b>perceives</b> its environment through <b>sensors</b> and <b>acts</b> on it through <b>actuators</b>. Humans, robots, softbots and thermostats all count.</p>
+<svg class="viz" viewBox="0 0 640 150" role="img" aria-label="Agent-environment loop: environment sends percepts through sensors to the agent, which sends actions through actuators back to the environment">
+  <rect x="20" y="30" width="180" height="90" rx="10" class="node"/><text x="110" y="80" text-anchor="middle" class="ink">Environment</text>
+  <rect x="440" y="30" width="180" height="90" rx="10" class="node visited"/><text x="530" y="70" text-anchor="middle" class="ink">Agent</text><text x="530" y="90" text-anchor="middle">f : P* → A</text>
+  <path d="M200 50 H440" class="edge hot" marker-end="url(#ar)"/><text x="320" y="42" text-anchor="middle">percepts (via sensors)</text>
+  <path d="M440 100 H200" class="edge hot" marker-end="url(#ar)"/><text x="320" y="122" text-anchor="middle">actions (via actuators)</text>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" style="fill:var(--accent)"/></marker></defs>
+</svg>
+<ul>
+  <li>The <b>agent function</b> maps the whole <b>percept history</b> to an action: f : P* → A. It's a mathematical description of behaviour.</li>
+  <li>The <b>agent program</b> is the code that implements f on a physical <b>architecture</b>. So <b>agent = architecture + program</b>.</li>
+  <li>Desirable characteristics: <b>autonomy, reactivity, proactiveness</b> and (maybe) <b>social ability</b>.</li>
+</ul>
+<h3>The vacuum-cleaner world</h3>
+<p>Two squares, A and B. Percepts: [location, status], e.g. [A, Dirty]. Actions: Left, Right, Suck, NoOp. The reflex program from the lecture and notebook:</p>
+<pre><code>function REFLEX-VACUUM-AGENT([location, status]) returns an action
+  if status = Dirty then return Suck
+  else if location = A then return Right
+  else if location = B then return Left</code></pre>
+
+<figure class="widget" id="w-table">
+  <figcaption class="w-title">Why not just write a lookup table?</figcaption>
+  <div class="controls"><label>Agent lifetime T (percepts) <input type="range" id="tb-t" min="1" max="40" value="5"> <span id="tb-tv"></span></label>
+  <label>Different percepts |P| <input type="range" id="tb-p" min="2" max="20" value="4"> <span id="tb-pv"></span></label></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> a table-driven agent needs one row for every possible percept <i>sequence</i>: |P| + |P|² + … + |P|<sup>T</sup> rows. In the vacuum world |P| = 4, so a lifetime of 40 steps already needs more rows than there are atoms in the universe (~10<sup>80</sup>). The reflex program does the same job in 3 lines. The lecture: <i>the key challenge for AI is to produce rational behaviour from a smallish program rather than a vast table.</i></p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-table");
+  function d() { var T = +AAI.$("#tb-t").value, P = +AAI.$("#tb-p").value; AAI.$("#tb-tv").textContent = T; AAI.$("#tb-pv").textContent = P;
+    var lg = 0, s = 0; for (var t = 1; t <= T; t++) s += Math.pow(P, t);
+    lg = T * Math.log10(P);
+    AAI.live(W, "Table rows needed ≈ <b>" + (s < 1e15 ? Math.round(s).toLocaleString() : "10^" + lg.toFixed(1)) + "</b>" + (lg > 80 ? " (more than the ~10^80 atoms in the observable universe!)" : "") + " vs <b>3 lines</b> for the reflex program."); }
+  AAI.$("#tb-t").addEventListener("input", d); AAI.$("#tb-p").addEventListener("input", d); d();
+});
+</script>
+
+<h2 id="rational">2. Rationality and performance measures</h2>
+<p>A <b>rational agent</b> “does the right thing”. More precisely: <i>for each possible percept sequence, a rational agent selects an action that is expected to maximise its performance measure, given the evidence from the percept sequence and whatever built-in knowledge it has.</i> What's rational depends on four things:</p>
+<ol><li>the <b>performance measure</b> (the criterion of success),</li><li>the agent's <b>prior knowledge</b> of the environment,</li><li>the <b>actions</b> it can perform,</li><li>its <b>percept sequence</b> to date.</li></ol>
+<div class="callout warn"><b>Rational ≠ omniscient ≠ clairvoyant ≠ successful</b><p>Percepts may not reveal everything (not omniscient) and actions may not turn out as expected (not clairvoyant), so a rational agent can still fail. Rationality leads to <b>exploration, learning and autonomy</b>: gather information, improve with experience, rely on your own percepts rather than only built-in knowledge.</p></div>
+
+<figure class="widget" id="w-vac">
+  <figcaption class="w-title">Vacuum-world simulator: agents vs performance measures</figcaption>
+  <div class="controls">
+    <label>World <select id="v-world"><option value="2">2 squares: A B</option><option value="3">3 squares: A ⇄ B ⇄ C (tutorial task 2)</option></select></label>
+    <label>Agent <select id="v-agent"><option value="reflex">Simple reflex</option><option value="random">Random</option><option value="model">Model-based reflex (remembers)</option></select></label>
+    <label>Performance measure <select id="v-pm"><option value="nb">+10 per dirt sucked, −1 per move (notebook)</option><option value="clean">+1 per clean square per step</option><option value="cleanmove">+1 per clean square per step, −1 per move</option></select></label>
+  </div>
+  <div class="controls">
+    <label>Dirt reappears each step with probability <input type="range" id="v-dyn" min="0" max="0.5" step="0.05" value="0"> <span id="v-dynv"></span></label>
+    <button class="btn" type="button" id="v-step">Step ▶</button><button class="btn ghost" type="button" id="v-run">Run 20 steps</button><button class="btn ghost" type="button" id="v-reset">New world (seeded)</button>
+  </div>
+  <svg class="viz" id="v-svg" viewBox="0 0 640 130" role="img" aria-label="Vacuum world squares; dirty squares are shaded and the robot's position is marked"></svg>
+  <p class="w-live" aria-live="polite"></p>
+  <pre id="v-log" class="small" style="max-height:150px;overflow:auto;margin-top:8px"></pre>
+  <p class="w-notice"><b>What to notice:</b> (1) With “−1 per move”, the simple reflex agent keeps shuttling forever once everything is clean, wasting points, because it has no memory and can't know both squares are clean. The model-based agent remembers and stops (NoOp). (2) Change only the <i>performance measure</i> and the ranking of agents changes. Rationality is always relative to P. (3) Turn on reappearing dirt (a dynamic environment) and constant patrolling becomes sensible again. (4) In the 3-square world a pure reflex agent standing in B has no way to know whether to go left or right. This demo has to cheat with a timer, which is exactly why tutorial task 2 needs an agent with state. The lecture poll answer follows: a good measure rewards clean squares while penalising energy and time, not just “squares visited”.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-vac"), svg = AAI.$("#v-svg"), log = AAI.$("#v-log"), S, rnd, seed = 7;
+  function reset(newSeed) {
+    if (newSeed) seed++;
+    rnd = AAI.rng(seed); var n = +AAI.$("#v-world").value;
+    S = { n: n, dirt: [], loc: Math.floor(rnd() * n), score: 0, t: 0, mem: {}, last: "" };
+    for (var i = 0; i < n; i++) S.dirt.push(rnd() < 0.6);
+    AAI.$("#v-dynv").textContent = (+AAI.$("#v-dyn").value).toFixed(2);
+    log.textContent = ""; draw();
+  }
+  function act(p) {
+    var a = AAI.$("#v-agent").value, loc = p[0], dirty = p[1], n = S.n;
+    if (a === "random") return ["Left", "Right", "Suck"][Math.floor(rnd() * 3)];
+    if (a === "model") { S.mem[loc] = dirty ? "Dirty" : "Clean"; if (dirty) { S.mem[loc] = "Clean"; return "Suck"; }
+      var allClean = true; for (var i = 0; i < n; i++) if (S.mem[i] !== "Clean") allClean = false;
+      if (allClean) return "NoOp";
+      var target = -1; for (i = 0; i < n; i++) if (S.mem[i] !== "Clean") { target = i; break; }
+      return target < loc ? "Left" : "Right"; }
+    if (dirty) return "Suck";
+    if (n === 2) return loc === 0 ? "Right" : "Left";
+    // 3-square reflex: sweep A->C->A using only the current square (needs a direction bit; pure reflex can't, so it bounces using location only)
+    return loc === 0 ? "Right" : loc === 2 ? "Left" : (S.t % 4 < 2 ? "Right" : "Left");
+  }
+  function step() {
+    var pm = AAI.$("#v-pm").value, p = [S.loc, S.dirt[S.loc]], a = act(p), moved = false;
+    if (a === "Suck") { if (S.dirt[S.loc] && pm === "nb") S.score += 10; S.dirt[S.loc] = false; }
+    else if (a === "Left" && S.loc > 0) { S.loc--; moved = true; }
+    else if (a === "Right" && S.loc < S.n - 1) { S.loc++; moved = true; }
+    if (a === "Left" || a === "Right") { if (pm === "nb" || pm === "cleanmove") S.score -= 1; }
+    var dyn = +AAI.$("#v-dyn").value; for (var i = 0; i < S.n; i++) if (i !== S.loc && rnd() < dyn) { S.dirt[i] = true; }
+    var clean = S.dirt.filter(function (d) { return !d; }).length; if (pm !== "nb") S.score += clean;
+    S.t++; S.last = a;
+    log.textContent += "t=" + S.t + "  perceives [" + "ABC"[p[0]] + ", " + (p[1] ? "Dirty" : "Clean") + "] → " + a + "   score " + S.score + "\n"; log.scrollTop = 1e9;
+    draw();
+  }
+  function draw() {
+    AAI.clear(svg); var w = 560 / S.n;
+    for (var i = 0; i < S.n; i++) {
+      AAI.svg("rect", { x: 40 + i * w, y: 20, width: w - 10, height: 80, rx: 8, class: S.dirt[i] ? "node frontier" : "node" }, svg);
+      AAI.svg("text", { x: 40 + i * w + 12, y: 40, class: "ink", text: "ABC"[i] + (S.dirt[i] ? " · dirty" : " · clean") }, svg);
+      if (S.dirt[i]) for (var k = 0; k < 6; k++) AAI.svg("circle", { cx: 40 + i * w + 20 + k * 14, cy: 85, r: 3, class: "c4" }, svg);
+      if (i === S.loc) { AAI.svg("circle", { cx: 40 + i * w + (w - 10) / 2, cy: 62, r: 18, class: "node current" }, svg); AAI.svg("text", { x: 40 + i * w + (w - 10) / 2, y: 67, "text-anchor": "middle", class: "on-accent", text: "🤖" }, svg); }
+    }
+    AAI.live(W, "t = " + S.t + (S.last ? " · last action: <b>" + S.last + "</b>" : "") + " · performance score = <b>" + S.score + "</b>");
+  }
+  AAI.$("#v-step").addEventListener("click", step);
+  AAI.$("#v-run").addEventListener("click", function () { for (var i = 0; i < 20; i++) step(); });
+  AAI.$("#v-reset").addEventListener("click", function () { reset(true); });
+  ["#v-world", "#v-agent", "#v-pm", "#v-dyn"].forEach(function (id) { AAI.$(id).addEventListener("change", function () { reset(false); }); AAI.$(id).addEventListener("input", function () { AAI.$("#v-dynv").textContent = (+AAI.$("#v-dyn").value).toFixed(2); }); });
+  reset(false);
+});
+</script>
+<div class="mcq" data-answer="1"><p class="q">A rational agent… (lecture poll)</p>
+<ol><li>always achieves the optimal outcome</li><li>maximises expected performance based on its knowledge</li><li>has complete information about the environment</li><li>is incapable of making mistakes</li></ol>
+<p class="mcq-explain">Rational = best <i>expected</i> performance given its percepts and knowledge. It isn't omniscient (C) or clairvoyant, so it can make mistakes (A, D).</p></div>
+<div class="callout recap"><b>Recap</b><p>Rational = choose the action with the best <i>expected</i> performance measure given percepts and knowledge. The performance measure is chosen by the designer and judges the <i>environment</i> sequence, not how the agent feels about itself.</p></div>
+
+<h2 id="peas">3. PEAS: specifying the task</h2>
+<p>To design a rational agent, first specify its task environment as <b>P</b>erformance measure, <b>E</b>nvironment, <b>A</b>ctuators, <b>S</b>ensors.</p>
+<div class="tablewrap"><table>
+<tr><th></th><th>Automated taxi</th><th>Internet shopping agent</th><th>ChatGPT assistant</th></tr>
+<tr><th>P</th><td>Safety, destination, profits, legality, comfort</td><td>Price, quality, appropriateness, efficiency</td><td>Accuracy, relevance, response time, user satisfaction</td></tr>
+<tr><th>E</th><td>Streets/freeways, traffic, pedestrians, weather</td><td>Current and future websites, vendors, shippers</td><td>Current and future websites (and the user)</td></tr>
+<tr><th>A</th><td>Steering, accelerator, brake, horn, speaker/display</td><td>Display to user, follow URL, fill in form</td><td>Display to user; plugins/tools to act on databases, the web, etc.</td></tr>
+<tr><th>S</th><td>Video, accelerometers, gauges, engine sensors, keyboard, GPS</td><td>HTML pages (text, graphics, scripts)</td><td>Text, graphics, voice</td></tr>
+</table></div>
+
+<h2 id="env">4. Six ways to describe an environment</h2>
+<div class="tablewrap"><table>
+<tr><th>Dimension</th><th>Easy end</th><th>Hard end</th></tr>
+<tr><td>Observable</td><td><b>Fully</b>: sees everything relevant (chess board)</td><td><b>Partially</b>: some is hidden (opponents' poker cards)</td></tr>
+<tr><td>Deterministic</td><td><b>Deterministic</b>: next state fixed by state + action (chess)</td><td><b>Stochastic</b>: not fully predictable (stock market)</td></tr>
+<tr><td>Episodic</td><td><b>Episodic</b>: independent episodes (quiz questions)</td><td><b>Sequential</b>: decisions affect later ones (soccer)</td></tr>
+<tr><td>Static</td><td><b>Static</b>: doesn't change while you think (chess without a clock)</td><td><b>Dynamic</b>: changes even if you do nothing (driving)</td></tr>
+<tr><td>Discrete</td><td><b>Discrete</b>: finite states/actions (tic-tac-toe)</td><td><b>Continuous</b>: infinite range (steering angle)</td></tr>
+<tr><td>Agents</td><td><b>Single-agent</b> (Sudoku solver)</td><td><b>Multi-agent</b> (stock trading)</td></tr>
+</table></div>
+<p>The <b>real world</b> is partially observable, stochastic, sequential, dynamic, continuous and multi-agent. The environment type largely <b>determines the agent design</b>.</p>
+<figure class="widget" id="w-env">
+  <figcaption class="w-title">Classify the environment</figcaption>
+  <div class="controls"><label>Environment <select id="env-sel"></select></label></div>
+  <div id="env-dims" class="controls" style="flex-direction:column;align-items:flex-start"></div>
+  <div class="controls"><button class="btn" type="button" id="env-check">Check my answers</button></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> some answers are debatable (is chess “static”? Only without a clock; with one it's <i>semi-dynamic</i>). Say which assumption you're making. Note how the coding agent (tutorial Q3) sits much nearer the real-world end than the vacuum world.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-env"), sel = AAI.$("#env-sel"), box = AAI.$("#env-dims");
+  var dims = [["Fully observable", "Partially observable"], ["Deterministic", "Stochastic"], ["Episodic", "Sequential"], ["Static", "Dynamic"], ["Discrete", "Continuous"], ["Single-agent", "Multi-agent"]];
+  var envs = {
+    "Two-square vacuum world (lecture)": [0, 0, 1, 0, 0, 0, "Agent sees only its own square, so strictly partially observable; but the standard textbook answer for the simple version treats location+dirt as the state. Deterministic, sequential (moves matter later), static, discrete, single agent."],
+    "Crossword puzzle": [0, 0, 1, 0, 0, 0, "Everything visible, deterministic, each word affects later ones, nothing changes while you think, discrete, solo."],
+    "Chess with a clock": [0, 0, 1, 1, 0, 1, "Board fully visible and deterministic, but the clock makes it (semi-)dynamic and there's an opponent."],
+    "Poker": [1, 1, 1, 0, 0, 1, "Hidden cards (partial), shuffling (stochastic), hands build on each other, other players."],
+    "Taxi driving": [1, 1, 1, 1, 1, 1, "The real-world end of every scale."],
+    "Image classification (one photo at a time)": [0, 0, 0, 0, 1, 0, "Each image is an independent episode; pixel values are effectively continuous."],
+    "Agentic coding assistant in a company repo (tutorial Q3)": [1, 1, 1, 1, 0, 1, "Can't see everything (hidden config, other people's branches, prod state), tests can be flaky, every edit affects later steps, the repo changes under it as colleagues push, actions are discrete text edits/commands, and humans + CI + other agents act too."]
+  };
+  Object.keys(envs).forEach(function (k) { sel.appendChild(AAI.el("option", { value: k, text: k })); });
+  var choice = [];
+  function build() { AAI.clear(box); choice = [0, 0, 0, 0, 0, 0];
+    dims.forEach(function (d, i) { var row = AAI.el("div", {}); d.forEach(function (lab, j) { var b = AAI.el("button", { type: "button", class: "pill" + (j === 0 ? " on" : ""), text: lab, "aria-pressed": j === 0 }); b.addEventListener("click", function () { choice[i] = j; AAI.$$("button", row).forEach(function (x, q) { x.classList.toggle("on", q === j); x.setAttribute("aria-pressed", q === j); }); }); row.appendChild(b); }); box.appendChild(row); });
+    AAI.live(W, "Choose one side of each dimension, then check."); }
+  AAI.$("#env-check").addEventListener("click", function () { var key = envs[sel.value], right = 0, wrong = [];
+    for (var i = 0; i < 6; i++) { if (choice[i] === key[i]) right++; else wrong.push(dims[i][key[i]]); }
+    AAI.live(W, "<b>" + right + "/6</b>" + (wrong.length ? ". Expected: " + wrong.join(", ") + "." : " all match!") + " <i>" + key[6] + "</i>"); });
+  sel.addEventListener("change", build); build();
+});
+</script>
+<div class="callout recap"><b>Recap</b><p>PEAS defines the task; six dimensions describe the world: observable, deterministic, episodic, static, discrete, single-agent. Harder environments need cleverer agent designs.</p></div>
+
+<h2 id="types">5. Five agent designs</h2>
+<div class="tablewrap"><table>
+<tr><th>Design</th><th>How it decides</th><th>Weakness</th><th>Example</th></tr>
+<tr><td><b>Simple reflex</b></td><td>Condition–action rules on the <i>current</i> percept only</td><td>Fails when the right action depends on history or hidden state</td><td>Reflex vacuum, thermostat</td></tr>
+<tr><td><b>Model-based reflex</b> (reflex with state)</td><td>Keeps an internal model of how the world is/evolves; rules use the model</td><td>Still rule-driven: no goals</td><td>Vacuum that remembers which squares are clean</td></tr>
+<tr><td><b>Goal-based</b></td><td>Searches/plans for action sequences that reach a goal</td><td>Goals are binary (happy/unhappy); can't trade off</td><td>Romania route planner (“be in Bucharest”)</td></tr>
+<tr><td><b>Utility-based</b></td><td>Maximises a utility function scoring how good each state is</td><td>Needs a good utility function</td><td>Self-driving car balancing safety, time, fuel, comfort</td></tr>
+<tr><td><b>Learning</b></td><td>Any of the above + components that improve it from experience</td><td>Needs data/feedback; can learn the wrong thing</td><td>Recommenders, AlphaGo</td></tr>
+</table></div>
+<figure class="widget" id="w-util">
+  <figcaption class="w-title">A utility-based car choosing a route</figcaption>
+  <p class="small">U = w₁·Safety + w₂·TravelTime + w₃·FuelEfficiency + w₄·Comfort (lecture formula; each feature scored 0–10, higher is better, so a quick route scores high on TravelTime).</p>
+  <div class="controls" id="u-ws"></div>
+  <div class="tablewrap"><table id="u-t"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> a goal-based agent only knows “reach the destination”, and all three routes do. The utility-based agent can <i>trade off</i>, and changing the weights changes the rational choice. The route scores are invented for illustration.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-util"), names = ["Safety", "TravelTime", "FuelEfficiency", "Comfort"], ws = [0.4, 0.3, 0.2, 0.1], wbox = AAI.$("#u-ws");
+  var routes = [["Motorway", [7, 9, 5, 6]], ["Country lanes", [5, 4, 8, 9]], ["City centre", [6, 6, 6, 4]]];
+  names.forEach(function (n, i) { var r = AAI.el("input", { type: "range", min: 0, max: 1, step: 0.05, value: ws[i], "aria-label": "Weight for " + n }); var v = AAI.el("span", { text: ws[i] }); r.addEventListener("input", function () { ws[i] = +r.value; v.textContent = r.value; calc(); }); wbox.appendChild(AAI.el("label", {}, ["w" + (i + 1) + " " + n + " ", r, v])); });
+  function calc() { var t = AAI.clear(AAI.$("#u-t")), best = -1, bi = 0;
+    t.appendChild(AAI.el("tr", {}, ["Route"].concat(names).concat(["Utility U"]).map(function (h) { return AAI.el("th", { text: h }); })));
+    var us = routes.map(function (r) { var u = 0; r[1].forEach(function (f, i) { u += ws[i] * f; }); return u; });
+    us.forEach(function (u, i) { if (u > best) { best = u; bi = i; } });
+    routes.forEach(function (r, i) { t.appendChild(AAI.el("tr", {}, [AAI.el("td", { html: (i === bi ? "<b>" + r[0] + " ✓</b>" : r[0]) })].concat(r[1].map(function (f) { return AAI.el("td", { class: "num", text: f }); })).concat([AAI.el("td", { class: "num", text: AAI.fmt(us[i], 2) })]))); });
+    AAI.live(W, "Highest utility: <b>" + routes[bi][0] + "</b> (U = " + AAI.fmt(best, 2) + ")."); }
+  calc();
+});
+</script>
+<p>Other lecture examples of utility functions: trading, U = ExpectedReturn − RiskAversion × Risk; recommenders, U = PredictedUserRating − w × ItemPopularity; healthcare, U = w₁·PatientOutcomes + w₂·ResourceUtilisation + w₃·WaitingTimes.</p>
+<h3>Learning agents</h3>
+<div class="tablewrap"><table>
+<tr><th>Component</th><th>Job</th><th>Amazon recommender</th><th>AlphaGo</th></tr>
+<tr><td>Performance element</td><td>Chooses actions (the “agent” proper)</td><td>Suggests products, films, books</td><td>Plays moves</td></tr>
+<tr><td>Learning element</td><td>Improves the performance element</td><td>Learns from ratings, clicks, purchases</td><td>Learns from past games (reinforcement learning)</td></tr>
+<tr><td>Critic</td><td>Says how well it's doing against a fixed standard</td><td>Judges recommendations by engagement</td><td>Compares moves with winning strategies/outcomes</td></tr>
+<tr><td>Problem generator</td><td>Suggests exploratory actions to learn more</td><td>Shows less-common items to learn preferences</td><td>Tries new moves to discover tactics</td></tr>
+</table></div>
+<div class="callout recap"><b>Recap</b><p>Reflex → reflex with state → goal-based → utility-based → learning. Each adds what the previous one lacks: memory, goals, trade-offs, improvement.</p></div>
+
+<h2 id="problems">6. From goal to problem</h2>
+<p>A <b>goal-based</b> agent formulates a goal (be in Bucharest), then a problem, then searches for a solution (week 2). A problem has four items: <b>initial state</b>; <b>successor function</b> S(x) = set of action–state pairs, e.g. S(Arad) = {(Arad → Zerind, Zerind), …}; <b>goal test</b> (explicit, x = “at Bucharest”, or implicit, NoDirt(x)); <b>path cost</b> (additive; step cost c(x, a, y) ≥ 0).</p>
+<div class="tablewrap"><table>
+<tr><th>Environment</th><th>Problem type</th><th>Solution looks like</th></tr>
+<tr><td>Deterministic, fully observable</td><td>Single-state</td><td>A fixed sequence of actions</td></tr>
+<tr><td>Non-observable</td><td>Sensorless (conformant)</td><td>A sequence that works from any possible start (if one exists)</td></tr>
+<tr><td>Nondeterministic and/or partially observable</td><td>Contingency</td><td>A contingent plan / policy (“if you see X, do Y”); interleave search and execution</td></tr>
+<tr><td>Unknown state space</td><td>Exploration (“online”)</td><td>Learn the map as you go</td></tr>
+</table></div>
+<h3>Choosing the state space: abstraction</h3>
+<p>The real world is absurdly complex, so we <b>abstract</b>. An abstract state is a set of real states, and an abstract action (“Arad → Zerind”) stands for many real routes, detours and rest stops. For it to be valid, every real state “in Arad” must be able to reach some real state “in Zerind”. Each abstract action should be <i>easier</i> than the original problem.</p>
+<ul>
+  <li><b>Vacuum world</b>: states = dirt and robot locations (ignore dirt amounts); actions Left, Right, Suck, NoOp; goal no dirt; cost 1 per action (0 for NoOp). 2 squares → 2 × 2² = 8 states.</li>
+  <li><b>8-puzzle</b>: states = tile positions; actions = move the <i>blank</i> left/right/up/down; goal = given state; cost 1 per move.</li>
+  <li><b>Robotic assembly</b>: continuous joint angles and part positions; goal = complete assembly (not including the robot!); cost = time.</li>
+</ul>
+<figure class="widget" id="w-8p">
+  <figcaption class="w-title">The 8-puzzle state space</figcaption>
+  <div class="row"><div id="p8" style="display:grid;grid-template-columns:repeat(3,56px);gap:4px" role="grid" aria-label="8-puzzle board"></div>
+  <div><div class="controls"><button class="btn ghost" type="button" id="p8-shuffle">Shuffle (seeded)</button><button class="btn ghost" type="button" id="p8-reset">Reset to goal</button></div><p class="small" id="p8-succ"></p></div></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> click a tile next to the gap to slide it. Formally the action moves the <i>blank</i>, so there are never more than 4 successors (b ≤ 4). There are 9! = 362,880 arrangements, but only half (181,440) are reachable from any given start. That's why the formulation matters before you search.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-8p"), box = AAI.$("#p8"), goal = [1, 2, 3, 4, 5, 6, 7, 8, 0], s = goal.slice(), moves = 0, rnd = AAI.rng(42);
+  function nb(i) { var r = Math.floor(i / 3), c = i % 3, out = []; if (r > 0) out.push([i - 3, "Up"]); if (r < 2) out.push([i + 3, "Down"]); if (c > 0) out.push([i - 1, "Left"]); if (c < 2) out.push([i + 1, "Right"]); return out; }
+  function draw() { AAI.clear(box); var z = s.indexOf(0);
+    s.forEach(function (v, i) { var adj = nb(z).some(function (p) { return p[0] === i; }); var b = AAI.el("button", { type: "button", class: "pill" + (v === 0 ? "" : " on"), style: "width:56px;height:56px;margin:0;font-size:20px;border-radius:8px" + (v === 0 ? ";visibility:hidden" : ""), text: v || "", "aria-label": v ? "Tile " + v : "blank" }); b.disabled = !adj; b.addEventListener("click", function () { s[z] = v; s[i] = 0; moves++; draw(); }); box.appendChild(b); });
+    AAI.$("#p8-succ").innerHTML = "Blank can move: <b>" + nb(z).map(function (p) { return p[1]; }).join(", ") + "</b> → " + nb(z).length + " successor states.";
+    var solved = s.join() === goal.join();
+    AAI.live(W, solved ? (moves ? "<span class='ok'>Solved</span> in " + moves + " moves (path cost " + moves + ")." : "This is the goal state.") : "Moves so far (path cost): " + moves + "."); }
+  AAI.$("#p8-shuffle").addEventListener("click", function () { s = goal.slice(); for (var k = 0; k < 30; k++) { var z = s.indexOf(0), opts = nb(z), p = opts[Math.floor(rnd() * opts.length)][0]; s[z] = s[p]; s[p] = 0; } moves = 0; draw(); });
+  AAI.$("#p8-reset").addEventListener("click", function () { s = goal.slice(); moves = 0; draw(); });
+  draw();
+});
+</script>
+<div class="mcq" data-answer="1"><p class="q">What does the successor function describe in a problem formulation? (lecture poll)</p>
+<ol><li>Possible goal states</li><li>The actions the agent can take (and the states they lead to)</li><li>Path cost calculation</li><li>The initial state</li></ol>
+<p class="mcq-explain">S(x) returns the action–state pairs available from x: what you can do and where it gets you.</p></div>
+
+<h2 id="modern">7. From vacuum robots to today's AI agents</h2>
+<p>The lecture closes with research directions (multi-agent systems, human–agent interaction, agent learning; open problems of scalability, robustness and commonsense) and the ethics of agents: bias and fairness, transparency and explainability, privacy and security, accountability, workforce displacement.</p>
+<p><b>Multi-agent systems</b> have many agents with their own goals: traffic management, smart grids, collaborative robots, game characters. Challenges: communication and coordination with conflicting goals, decisions in dynamic uncertain settings, learning from each other.</p>
+<p>The week-4 tutorial sheet adds a modern framing from the “Intelligent Agents” recording and the BossUp industry talk (not in the PDF slides). Key ideas, in plain words:</p>
+<ul>
+  <li><b>Chatbot</b>: you ask, it answers; it acts only by replying. <b>Copilot</b>: suggests inside your tool (inline code suggestions) while you stay in control of every action. <b>Agent</b>: given a <i>goal</i>, it plans and takes actions itself (edits files, runs tests, opens a pull request) in a loop.</li>
+  <li><b>Model + harness + environment = the AI system.</b> The LLM is the <i>model</i>; the <i>harness</i> around it supplies instructions, tools &amp; APIs, memory &amp; context, an execution runtime, observations (feedback) and controls &amp; approvals (permissions); the <i>environment</i> is the repo, database, web, etc.</li>
+  <li>Agents aren't new (a robot vacuum is one). What changed is that <b>LLMs give general-purpose reasoning and language</b>, and <b>tool use</b> lets them act in software environments.</li>
+</ul>
+<div class="callout recap"><b>Summary</b><ul>
+<li>Agents interact with environments through sensors and actuators; the agent function f : P* → A describes behaviour, the agent program implements it.</li>
+<li>The performance measure evaluates the environment sequence; a rational agent maximises <i>expected</i> performance.</li>
+<li>PEAS defines the task; six dimensions classify environments.</li>
+<li>Architectures: reflex, reflex with state, goal-based, utility-based, learning.</li></ul></div>
+</main>
+</body>
+</html>

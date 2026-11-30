@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 10 · LLMs &amp; generative AI — practice Q&amp;A</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="10" data-kind="tutorial">
+<main class="content">
+<p class="tag">Week 10 · Practice questions (no official tutorial sheet in this repository)</p>
+<h1>LLMs &amp; generative AI: practice Q&amp;A</h1>
+<p class="lede">Self-test questions built from the week-10 lecture's learning outcomes, in the style of the in-class test (short answer and calculation).</p>
+<div class="callout warn"><b>Not an official sheet</b><p>No week-10 tutorial was downloaded, so these questions were written from <code>weeks/week-10-llms-generative-ai/lecture/Lecture-10-LLMs-and-Generative-AI.pdf</code>. Each answer only uses facts from that lecture. If a tutorial sheet appears on Blackboard, add it to <code>weeks/week-10-llms-generative-ai/tutorial/</code>.</p></div>
+<span class="qa-intro-end"></span>
+
+<h2 id="core">How LLMs work</h2>
+<article class="qa" id="p1">
+  <h3>P1. Define generative AI. Is an LLM a classifier?</h3>
+  <div class="qa-a"><p>Generative AI is any model that <b>produces new content</b> (text, images, audio, video, code, molecules) rather than only labelling or predicting something about its input. The term describes what the system does, not an architecture. An LLM is generative, yet at each step it <b>is</b> a classifier: softmax over its whole vocabulary (one class per token, tens of thousands to a few hundred thousand) to predict the next token, applied in a loop.</p></div>
+</article>
+<article class="qa" id="p2">
+  <h3>P2. Next-token arithmetic</h3>
+  <p>After “Neural networks are a type of” the model gives: machine 0.50, model 0.25, artificial 0.24, other 0.01. (a) What does greedy decoding output? (b) With sampling, what's the chance the next word is <i>not</i> “machine”? (c) Why do ChatGPT-style systems sample rather than always pick the top token?</p>
+  <div class="qa-a"><p>(a) “machine”, the highest probability (and with the lecture's later tables, “machine learning model”). (b) 1 − 0.50 = <b>0.50</b>. (c) Always taking the most probable token gives flat, boring, repetitive text. Sampling less-probable tokens sometimes makes output more varied and interesting, which is also why the same prompt can give different answers.</p></div>
+</article>
+<article class="qa" id="p3">
+  <h3>P3. Why pieces of words? Give two consequences of tokenisation.</h3>
+  <div class="qa-a"><p>Characters give a tiny vocabulary but very long sequences where each symbol carries little meaning; whole words give a huge vocabulary with no entry for new words, names or typos. <b>Sub-word pieces</b> balance vocabulary size and sequence length (but the splitting rule must be learned). Consequences: (1) the model sees <b>IDs, not letters</b>, so spelling and letter-counting are hard; (2) long numbers are split into chunks, which makes arithmetic harder; (3) context windows and usage limits are counted in <b>tokens, not words</b>.</p></div>
+</article>
+<article class="qa" id="p4">
+  <h3>P4. Embedding dot products</h3>
+  <p>network = (0.9, 0.8), model = (0.8, 0.9), car = (0.1, −0.9), truck = (0.2, −0.8). Compute network·model, network·car and car·truck. What do they tell you?</p>
+  <div class="qa-hint">a · b = a₁b₁ + a₂b₂.</div>
+  <div class="qa-a"><p>network·model = 0.72 + 0.72 = <b>1.44</b>; network·car = 0.09 − 0.72 = <b>−0.63</b>; car·truck = 0.02 + 0.72 = <b>0.74</b>. Large positive values mean the vectors point the same way (related meanings); negative means roughly opposite (unrelated). After training, tokens used in similar contexts get nearby vectors. Attention uses this same dot product to decide which tokens are relevant to each other.</p></div>
+</article>
+<article class="qa" id="p5">
+  <h3>P5. Why does a Transformer need position information?</h3>
+  <div class="qa-a"><p>Attention scores depend only on the vectors, and a token's embedding is the same wherever it appears. So without position, “dog bites man” and “man bites dog” look identical (an unordered set of tokens). Adding a <b>position vector</b> to each token's embedding makes the same token at different positions give different inputs, e.g. dog (0.8, 0.9, 0.1) + position-1 (0, 0.1, 0) = (0.8, 1.0, 0.1), but + position-3 (0.1, 0.3, 0) = (0.9, 1.2, 0.1).</p></div>
+</article>
+<article class="qa" id="p6">
+  <h3>P6. Explain self-attention in two or three sentences.</h3>
+  <div class="qa-a"><p>For each token, self-attention asks “which other tokens help me understand this one?” It compares the token with every token in the sequence (dot products turned into weights by a softmax) and mixes in information from the most relevant ones. In “Neural networks are a type of machine learning model”, the token “model” draws heavily on “neural networks” and “machine learning”. Real models do this in many layers and heads at once, processing all positions in parallel.</p></div>
+</article>
+<article class="qa" id="p7">
+  <h3>P7. Describe the end-to-end pipeline from prompt to answer.</h3>
+  <div class="qa-a"><p>Text → <b>tokenisation</b> (token IDs) → <b>embedding</b> lookup + <b>position</b> → a stack of <b>Transformer blocks</b> (attention moves information between tokens) → <b>probabilities</b> over the vocabulary for the next token → sample/pick one → append it and repeat until a stop token. The knowledge lives in billions of weights, not a database of answers.</p></div>
+</article>
+
+<h2 id="training">Training</h2>
+<article class="qa" id="p8">
+  <h3>P8. Name and contrast the three training stages.</h3>
+  <div class="qa-a"><div class="tablewrap"><table class="small"><tr><th>Stage</th><th>Data</th><th>Signal</th><th>What it changes</th></tr>
+  <tr><td>Pretraining</td><td>Huge text collections</td><td>Next-token prediction (no hand labels: the next token is the label)</td><td>Language and world knowledge as it appears in text</td></tr>
+  <tr><td>Instruction tuning</td><td>Instruction → good response pairs</td><td>Same loss, new data</td><td>Following instructions in the right format</td></tr>
+  <tr><td>Preference tuning</td><td>Comparisons between responses</td><td>Move towards higher-rated responses (e.g. RLHF)</td><td>What people prefer to read</td></tr></table></div>
+  <p>The underlying loop is week 8's: predict, compare (loss), adjust (backprop + gradient descent), repeat, just at vastly larger scale.</p></div>
+</article>
+<article class="qa" id="p9">
+  <h3>P9. What is transfer learning and why use it?</h3>
+  <div class="qa-a"><p>Instead of training from scratch, take a <b>base model</b> already trained on large data (text, images, audio) and <b>adapt</b> it by continuing training on a smaller, task-specific dataset (e.g. GPT → ChatGPT). It needs far less data and compute and reuses general knowledge. Uses: information extraction, image captioning, question answering, sentiment analysis.</p></div>
+</article>
+
+<h2 id="trust">Trust, limits and ethics</h2>
+<article class="qa" id="p10">
+  <h3>P10. ChatGPT invented a detailed biography of a real lecturer. Give three reasons this happens, and five checks you'd apply.</h3>
+  <div class="qa-a"><p><b>Why plausible but wrong:</b> (1) it's trained to <i>continue plausibly</i>: a biography-shaped sentence is a likely continuation, true or not; (2) style is easy but rare facts are thin: little text exists about most individuals, so style fills the gap; (3) there's no check against the world: the computation never compares the answer with a source.</p>
+  <p><b>Checks:</b> find a primary source; find a second, independent source; check the date; ask whether the model could know this at all; record who is accountable for the claim you use. <b>Grounding</b> (searching or retrieving documents into the context and citing them) helps, but you still open the sources.</p></div>
+</article>
+<article class="qa" id="p11">
+  <h3>P11. Myth or reality? Justify each.</h3>
+  <p>(1) Text I type into a chat is added to the model's weights. (2) A confident, fluent answer is more likely to be correct. (3) Asking for sources guarantees they're real. (4) The same prompt can give different answers. (5) Pretraining teaches the model to predict the next token. (6) Earlier text in the chat changes later answers.</p>
+  <div class="qa-a"><p>(1) <b>Myth</b>: weights are frozen after training; your text is context. (2) <b>Myth</b>: fluency is style, not evidence. (3) <b>Myth</b>: references are generated text and can be invented. (4) <b>Reality</b>: tokens are sampled. (5) <b>Reality</b>: that's the pretraining objective. (6) <b>Reality</b>: everything in the context conditions the next-token probabilities.</p></div>
+</article>
+<article class="qa" id="p12">
+  <h3>P12. Explain three LLM limitations as consequences of the mechanism.</h3>
+  <div class="qa-a"><p>Any three of: <b>knowledge cut-off</b> (weights frozen after training, so later events are unknown unless a tool supplies them); <b>bias</b> (it learns the statistics of its data, stereotypes and skewed coverage included); <b>prompt sensitivity</b> (different wording → different tokens → different answers); <b>context limits</b> (finite window; details in the middle of long inputs are used less reliably); <b>reasoning limits</b> (fixed computation per token; multi-step problems need intermediate tokens; tokens hide letters); <b>sycophancy</b> (preference training can reward agreeing with the user over correcting them).</p></div>
+</article>
+<article class="qa" id="p13">
+  <h3>P13. Why can't we simply remove bias by cleaning the training data?</h3>
+  <div class="qa-a"><p>Training corpora are enormous (far too big to inspect by hand), and bias is often subtle, statistical and contested: what counts as bias depends on context and values, and removing data can introduce new skews or erase under-represented groups. This was the concern raised by Bender, Gebru et al. in “On the Dangers of Stochastic Parrots” (2021). Bias in any ML model reflects its data, as when facial recognition was found less accurate for people of colour, especially women (Buolamwini &amp; Gebru, 2018). Bias also enters through design choices, not only data.</p></div>
+</article>
+<article class="qa" id="p14">
+  <h3>P14. List the six risks the lecture asks you to keep in view.</h3>
+  <div class="qa-a"><p><b>Bias</b> (data and design choices); <b>privacy</b> (storage and training use vary by provider, plan and settings); <b>copyright</b> (contested; differs between jurisdictions); <b>academic integrity</b> (follow University guidance; don't pass off AI output or generate fake data); <b>energy</b> (estimates vary widely; state the uncertainty); <b>over-reliance</b> (fluent output invites unearned trust).</p></div>
+</article>
+
+<h2 id="images">Image generation and prompting</h2>
+<article class="qa" id="p15">
+  <h3>P15. Compare VAEs, GANs and diffusion models.</h3>
+  <div class="qa-a"><ul>
+    <li><b>VAE</b> (2013): encoder compresses the input to a small latent space (a Gaussian distribution); decoder reconstructs it. Generate by sampling the latent space and decoding.</li>
+    <li><b>GAN</b> (2014): a generator makes fakes from random noise; a discriminator judges real vs fake; they compete (zero-sum) until the discriminator can't tell. Output matches the training set's statistics.</li>
+    <li><b>Diffusion</b> (2020, state of the art): the forward process gradually adds Gaussian noise until the image is pure noise; the model learns the reverse, removing noise step by step from random noise to a clear image.</li>
+  </ul></div>
+</article>
+<article class="qa" id="p16">
+  <h3>P16. Three prompting mistakes, and what to do instead</h3>
+  <div class="qa-a"><p>(1) Mixing topics in one chat → open a new session (earlier text keeps conditioning answers). (2) Too many instructions in one prompt → ask one instruction after another. (3) No context → add information about yourself and the task (“I'm studying computer science and…”). Understanding how the network uses its input tells you what a good input looks like.</p></div>
+</article>
+</main>
+</body>
+</html>

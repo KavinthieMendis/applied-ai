@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Applied AI (6COSC020W) — Study hub</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/app.js"></script>
+</head>
+<body>
+<main class="content">
+  <h1>Applied AI — study hub</h1>
+  <p class="lede">Every week of 6COSC020W, explained simply, with something to try for each idea, plus the tutorial questions with answers that stay hidden until you've had a go.</p>
+
+  <h2 id="how">How to use this</h2>
+  <ol>
+    <li><b>Explained simply</b>: read it before or after the lecture. Every concept has a picture and a <i>Try it</i> widget, then a green <i>Recap</i> box.</li>
+    <li><b>Tutorial Q&amp;A</b>: write your own answer in the box, or tick “I answered on paper”. Only then does <i>Reveal model answer</i> unlock. Mark yourself <i>Got it / Partly / Review again</i>. Everything is saved in this browser only.</li>
+    <li>Your progress shows on the cards below. The original slides and sheets are in <code>weeks/</code> (see <a href="../README.md">README</a>).</li>
+  </ol>
+  <div class="callout warn"><b>Honest caveats</b>
+    <p>These pages are study aids written from the lecture slides and tutorial sheets. They don't replace them. Where a model answer depends on running a notebook (e.g. accuracy after training), the page says what to <em>expect</em> and why, not a number you are guaranteed to see. Week 10 has no tutorial sheet, so its questions are practice questions made from the lecture and labelled as such.</p>
+  </div>
+
+  <h2 id="weeks">Weeks</h2>
+  <div class="cards" id="cards"></div>
+
+  <h2 id="whats-new">What's new</h2>
+  <ul>
+    <li><b>30 Nov 2026</b>: hub created; explained-simply and tutorial pages for weeks 1–5 and 7–10; repository reorganised into <code>weeks/week-NN-topic/{lecture,tutorial,support}</code>.</li>
+  </ul>
+</main>
+<script>
+AAI.ready(function () {
+  var info = {
+    1: ["Introduction to AI", "Definitions of AI, a short history, symbolic vs stochastic AI, the field map, hype vs reality, ethics."],
+    2: ["Search", "States vs nodes, BFS, DFS, depth-limited and iterative deepening, complexity, greedy and A* on the Romania map."],
+    3: ["Adversarial Games", "Game trees, minimax, alpha-beta pruning, depth limits and evaluation functions, expectiminimax, imperfect information."],
+    4: ["Agents & Environments", "Agent = architecture + program, rationality, PEAS, environment types, the five agent designs, problem formulation."],
+    5: ["Knowledge Representation", "Propositional logic, entailment, validity, CNF, forward/backward chaining, resolution, first-order logic, Prolog."],
+    6: ["Engagement week", "No lectures or tutorials (career week)."],
+    7: ["Machine Learning", "Features, the ML pipeline, scaling, linear regression, gradient descent, decision trees and Gini, k-means, RL, evaluation."],
+    8: ["Neural Networks", "Perceptrons, the learning rule, XOR and hidden layers, activations, softmax, backprop, learning rate, overfitting."],
+    9: ["Deep Learning & Vision", "Images as numbers, convolution, feature maps, ReLU, pooling, CNN design, AlexNet → EfficientNet."],
+    10: ["LLMs & Generative AI", "Tokens, next-token prediction, sampling, embeddings, positions, attention, training stages, VAE/GAN/diffusion, limits."]
+  };
+  var cards = AAI.$("#cards");
+  for (var n = 1; n <= 10; n++) {
+    var dir = "week-" + (n < 10 ? "0" + n : n);
+    var c = AAI.el("div", { class: "card" + (n === 6 ? " off" : "") });
+    c.appendChild(AAI.el("div", { class: "wk", text: "Week " + n }));
+    c.appendChild(AAI.el("h3", { text: info[n][0] }));
+    c.appendChild(AAI.el("p", { text: info[n][1] }));
+    if (n !== 6) {
+      var p = null; try { p = JSON.parse(AAI.store("aai-progress-w" + n) || "null"); } catch (e) {}
+      c.appendChild(AAI.el("div", { class: "prog", text: p ? (p.revealed + "/" + p.total + " answers unlocked · " + p.got + " got it") : "Not started" }));
+      c.appendChild(AAI.el("div", { class: "links" }, [
+        AAI.el("a", { href: dir + "/explained.html", text: "📖 Explained simply" }),
+        AAI.el("a", { href: dir + "/tutorial.html", text: n === 10 ? "✍️ Practice Q&A" : "✍️ Tutorial Q&A" })
+      ]));
+    }
+    cards.appendChild(c);
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 5 · Knowledge Representation &amp; Reasoning — explained simply</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+<script src="../assets/logic.js"></script>
+</head>
+<body data-week="5" data-kind="explained">
+<main class="content">
+<p class="tag">Week 5 · Lecture 5 · Knowledge representation &amp; reasoning (Russell &amp; Norvig ch. 7–9)</p>
+<h1>Knowledge representation &amp; reasoning, explained simply</h1>
+<p class="lede">How to write facts down so a machine can draw new conclusions from them: propositional logic, entailment, truth tables, CNF, forward and backward chaining, resolution, first-order logic and Prolog.</p>
+<p class="small muted">Source: <code>weeks/week-05-knowledge-representation/lecture/Lecture-05-Knowledge-Representation.pdf</code>. Practised in the week 5–6 tutorial.</p>
+
+<div class="callout analogy"><b>The analogy for this page: a detective's notebook</b>
+<p>A detective writes down facts (“the butler was in the kitchen”) and rules (“if someone was in the kitchen, they couldn't be in the library”). Reasoning is <b>deriving what must be true</b> from the notebook, without guessing. Logic is the notebook's precise language, and inference is the detective's method.</p></div>
+
+<h2 id="kr">1. Ways to represent knowledge</h2>
+<div class="tablewrap"><table>
+<tr><th>Family</th><th>Examples</th><th>Good for</th></tr>
+<tr><td><b>Logical</b></td><td>Propositional logic (true/false statements); first-order logic (objects, relations, quantifiers)</td><td>Precision and guaranteed-correct inference</td></tr>
+<tr><td><b>Rule-based</b></td><td>Production rules (if-then); constraint satisfaction problems (variables + constraints)</td><td>Expert systems, scheduling</td></tr>
+<tr><td><b>Graphical</b></td><td>Semantic networks (concepts and relations); Bayesian networks (directed, probabilistic); Markov networks (undirected)</td><td>Visual relationships, reasoning under uncertainty</td></tr>
+<tr><td><b>Structured</b></td><td>Frames (slots and values for stereotypical situations); ontologies (formal concept definitions)</td><td>Organising domain knowledge (e.g. medical ontologies)</td></tr>
+</table></div>
+<p>A <b>logic</b> is a formal language for representing information so that conclusions can be drawn. <b>Syntax</b> says which sentences are well formed (“x + 2 ≥ y” is a sentence; “x2 + y &gt;” is not). <b>Semantics</b> defines when a sentence is <b>true in a world</b> (x + 2 ≥ y is true when x = 7, y = 1 and false when x = 0, y = 6).</p>
+
+<h2 id="prop">2. Propositional logic</h2>
+<p>Symbols P, Q, Rain, Study… stand for facts that are true or false. Build bigger sentences with five connectives:</p>
+<div class="tablewrap"><table>
+<tr><th>P</th><th>Q</th><th>¬P</th><th>P ∧ Q</th><th>P ∨ Q</th><th>P ⇒ Q</th><th>P ⇔ Q</th></tr>
+<tr><td>F</td><td>F</td><td>T</td><td>F</td><td>F</td><td><b>T</b></td><td>T</td></tr>
+<tr><td>F</td><td>T</td><td>T</td><td>F</td><td>T</td><td><b>T</b></td><td>F</td></tr>
+<tr><td>T</td><td>F</td><td>F</td><td>F</td><td>T</td><td><b>F</b></td><td>F</td></tr>
+<tr><td>T</td><td>T</td><td>F</td><td>T</td><td>T</td><td><b>T</b></td><td>T</td></tr>
+</table></div>
+<div class="callout wonder"><b>Why is “false ⇒ anything” true?</b><p>Read P ⇒ Q as a <i>promise</i>: “if it rains, I'll bring an umbrella.” The promise is only <b>broken</b> when it rains and I don't bring one (T ⇒ F). If it doesn't rain, I haven't broken it, whatever I do. So P ⇒ Q is false only in the row P = T, Q = F.</p></div>
+<p>A <b>model</b> is one assignment of true/false to every symbol (with 3 symbols there are 2³ = 8 models). Evaluate a sentence recursively, e.g. P1 ∧ (¬P2 ∨ ¬P3) with P1 = T, P2 = T, P3 = F: true ∧ (false ∨ true) = true.</p>
+
+<h2 id="entail">3. Entailment, validity and satisfiability</h2>
+<ul>
+  <li><b>KB ⊨ α</b> (the knowledge base <b>entails</b> α) iff α is true in <b>every</b> model where KB is true. E.g. {It is raining, The grass is wet} ⊨ “raining ∨ grass wet”.</li>
+  <li><b>Valid</b> (a tautology): true in all models, e.g. A ∨ ¬A, (A ∧ (A ⇒ B)) ⇒ B.</li>
+  <li><b>Satisfiable</b>: true in at least one model, e.g. A ∨ B.</li>
+  <li><b>Unsatisfiable</b>: true in no model, e.g. A ∧ ¬A.</li>
+  <li>Two bridges to inference: <b>Deduction theorem</b>: KB ⊨ α iff (KB ⇒ α) is valid. <b>Proof by contradiction</b>: KB ⊨ α iff (KB ∧ ¬α) is unsatisfiable. (“All birds have feathers; Tweety is a bird; suppose Tweety has <i>no</i> feathers. Contradiction, so Tweety has feathers.”)</li>
+</ul>
+<figure class="widget" id="w-tt">
+  <figcaption class="w-title">Truth-table and entailment checker</figcaption>
+  <div class="controls"><label>KB / sentence <input type="text" id="tt-kb" size="44" value="P & Q"></label></div>
+  <div class="controls"><label>Query α (optional) <input type="text" id="tt-q" size="30" value="P"></label></div>
+  <div class="controls small">Presets:
+    <button class="pill" type="button" data-kb="P & Q" data-q="P">KB = P∧Q, α = P</button>
+    <button class="pill" type="button" data-kb="P & Q" data-q="~P">KB = P∧Q, α = ¬P</button>
+    <button class="pill" type="button" data-kb="((Study -> Pass) | (Persistence -> Pass)) -> ((Study & Persistence) -> Pass)" data-q="">Tutorial Q3</button>
+    <button class="pill" type="button" data-kb="(A | B) & (A -> C) & (B -> C)" data-q="C">Resolution example</button>
+    <button class="pill" type="button" data-kb="A & ~A" data-q="">A ∧ ¬A</button>
+  </div>
+  <p class="small muted">Type with <code>~ &amp; | -&gt; &lt;-&gt;</code> (or ¬ ∧ ∨ ⇒ ⇔). Up to 6 symbols.</p>
+  <div class="tablewrap" style="max-height:340px;overflow:auto"><table id="tt-t" class="small"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> to check KB ⊨ α, look <i>only</i> at the rows where KB is true (highlighted). If α is true in all of them, it's entailed. This is <b>inference by enumeration</b>: complete, but it needs 2<sup>n</sup> rows, so it's exponential and slow for big KBs.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-tt");
+  function run() {
+    var t = AAI.clear(AAI.$("#tt-t")), kbS = AAI.$("#tt-kb").value, qS = AAI.$("#tt-q").value.trim(), kb, q = null;
+    try { kb = Logic.parse(kbS); if (qS) q = Logic.parse(qS); } catch (e) { AAI.live(W, "<span class='no'>Can't read that formula:</span> " + e.message); return; }
+    var vs = Logic.vars(kb); if (q) Logic.vars(q, vs);
+    if (vs.length > 6) { AAI.live(W, "Too many symbols (" + vs.length + "); keep it to 6 or fewer."); return; }
+    var ms = Logic.models(vs), nKB = 0, ok = true;
+    t.appendChild(AAI.el("tr", {}, vs.map(function (v) { return AAI.el("th", { text: v }); }).concat([AAI.el("th", { text: "KB: " + Logic.show(kb) })]).concat(q ? [AAI.el("th", { text: "α: " + Logic.show(q) })] : [])));
+    ms.forEach(function (m) {
+      var a = Logic.evalE(kb, m), b = q ? Logic.evalE(q, m) : null; if (a) nKB++; if (a && q && !b) ok = false;
+      var tr = AAI.el("tr", { style: a ? "background:var(--recap-bg)" : "" }, vs.map(function (v) { return AAI.el("td", { text: m[v] ? "T" : "F" }); }).concat([AAI.el("td", { html: a ? "<b>T</b>" : "F" })]).concat(q ? [AAI.el("td", { html: b ? "T" : (a ? "<span class='no'><b>F ✗</b></span>" : "F") })] : []));
+      t.appendChild(tr);
+    });
+    var kind = nKB === ms.length ? "<b>valid</b> (true in all " + ms.length + " models)" : nKB === 0 ? "<b>unsatisfiable</b> (true in no model)" : "<b>satisfiable</b> but not valid (true in " + nKB + " of " + ms.length + " models)";
+    AAI.live(W, "KB is " + kind + "." + (q ? (nKB === 0 ? " An unsatisfiable KB entails everything (vacuously)." : ok ? " <span class='ok'>KB ⊨ α</span>: α is true in every row where KB is true." : " <span class='no'>KB ⊭ α</span>: there's a row where KB is true but α is false.") : ""));
+  }
+  AAI.$$("#w-tt [data-kb]").forEach(function (b) { b.addEventListener("click", function () { AAI.$("#tt-kb").value = b.getAttribute("data-kb"); AAI.$("#tt-q").value = b.getAttribute("data-q"); run(); }); });
+  AAI.$("#tt-kb").addEventListener("input", run); AAI.$("#tt-q").addEventListener("input", run); run();
+});
+</script>
+<div class="callout recap"><b>Recap</b><p>Entailment = true in all models of the KB. Valid = true in all models; satisfiable = some; unsatisfiable = none. KB ⊨ α iff KB ∧ ¬α is unsatisfiable, which is the idea behind resolution.</p></div>
+
+<h2 id="equiv">4. Logical equivalences (your rewrite rules)</h2>
+<div class="tablewrap"><table class="small">
+<tr><th>Equivalence</th><th>Name</th></tr>
+<tr><td>(α ∧ β) ≡ (β ∧ α); (α ∨ β) ≡ (β ∨ α)</td><td>Commutativity</td></tr>
+<tr><td>((α ∧ β) ∧ γ) ≡ (α ∧ (β ∧ γ)); same for ∨</td><td>Associativity</td></tr>
+<tr><td>¬(¬α) ≡ α</td><td>Double-negation elimination</td></tr>
+<tr><td>(α ⇒ β) ≡ (¬β ⇒ ¬α)</td><td>Contraposition</td></tr>
+<tr><td><b>(α ⇒ β) ≡ (¬α ∨ β)</b></td><td><b>Implication elimination</b></td></tr>
+<tr><td><b>(α ⇔ β) ≡ ((α ⇒ β) ∧ (β ⇒ α))</b></td><td><b>Biconditional elimination</b></td></tr>
+<tr><td><b>¬(α ∧ β) ≡ (¬α ∨ ¬β); ¬(α ∨ β) ≡ (¬α ∧ ¬β)</b></td><td><b>De Morgan</b></td></tr>
+<tr><td>(α ∧ (β ∨ γ)) ≡ ((α ∧ β) ∨ (α ∧ γ))</td><td>Distributivity of ∧ over ∨</td></tr>
+<tr><td><b>(α ∨ (β ∧ γ)) ≡ ((α ∨ β) ∧ (α ∨ γ))</b></td><td><b>Distributivity of ∨ over ∧</b></td></tr>
+</table></div>
+<p>Two sentences are <b>equivalent</b> iff they're true in the same models (α ≡ β iff α ⊨ β and β ⊨ α). The bold rows are the ones you use to convert to CNF.</p>
+
+<h2 id="cnf">5. Conjunctive normal form (CNF)</h2>
+<p>Resolution needs sentences in <b>CNF</b>: an AND of <b>clauses</b>, where each clause is an OR of <b>literals</b> (a symbol or its negation). E.g. (¬B1 ∨ P1 ∨ P2) ∧ (¬P1 ∨ B1) ∧ (¬P2 ∨ B1). The recipe always has the same four steps:</p>
+<ol><li>Eliminate ⇔ (biconditional elimination).</li><li>Eliminate ⇒ (implication elimination).</li><li>Move ¬ inwards (De Morgan and double negation) until it only sits on symbols.</li><li>Distribute ∨ over ∧, then flatten.</li></ol>
+<figure class="widget" id="w-cnf">
+  <figcaption class="w-title">Step-by-step CNF converter</figcaption>
+  <div class="controls"><label>Sentence <input type="text" id="cnf-in" size="44" value="B1 <-> (P1 | P2)"></label></div>
+  <div class="controls small">Presets:
+    <button class="pill" type="button" data-f="B1 <-> (P1 | P2)">Lecture: B1 ⇔ (P1 ∨ P2)</button>
+    <button class="pill" type="button" data-f="E -> D">S1: E ⇒ D</button>
+    <button class="pill" type="button" data-f="C & F -> ~B">S2: C ∧ F ⇒ ¬B</button>
+    <button class="pill" type="button" data-f="A <-> (B | E)">S3: A ⇔ (B ∨ E)</button>
+    <button class="pill" type="button" data-f="~((A | B) -> C)">¬((A ∨ B) ⇒ C)</button>
+  </div>
+  <ol id="cnf-steps" class="small"></ol>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the lecture's B1 ⇔ (P1 ∨ P2) produces exactly the slide's result: three clauses {¬B1, P1, P2}, {¬P1, B1}, {¬P2, B1}. Step 4 can make a formula much longer (distribution can blow up exponentially), which is one reason real solvers use cleverer conversions. Presets S1–S3 are tutorial question 2, so try them yourself before you peek!</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-cnf");
+  function run() { var ol = AAI.clear(AAI.$("#cnf-steps"));
+    try { var steps = Logic.cnfSteps(Logic.parse(AAI.$("#cnf-in").value)); steps.forEach(function (s) { ol.appendChild(AAI.el("li", { html: "<b>" + s[0] + "</b><br><code>" + s[1] + "</code>" })); });
+      AAI.live(W, "Final clause set: " + steps[steps.length - 1][1]); }
+    catch (e) { AAI.live(W, "<span class='no'>Can't read that formula:</span> " + e.message); } }
+  AAI.$$("#w-cnf [data-f]").forEach(function (b) { b.addEventListener("click", function () { AAI.$("#cnf-in").value = b.getAttribute("data-f"); run(); }); });
+  AAI.$("#cnf-in").addEventListener("input", run); run();
+});
+</script>
+
+<h2 id="proof">6. Two ways to prove things</h2>
+<ul>
+  <li><b>Model checking</b>: enumerate truth tables (always exponential in n), or heuristic search in model space (sound but incomplete, e.g. hill climbing).</li>
+  <li><b>Applying inference rules</b>: generate new sentences from old ones <b>soundly</b>; a proof is a sequence of rule applications, usually needing a normal form (<b>Horn clauses</b> for chaining, <b>CNF</b> for resolution).</li>
+</ul>
+<p><b>Sound</b>: derivations produce only entailed sentences. <b>Complete</b>: derivations can produce <i>all</i> entailed sentences.</p>
+
+<h2 id="chaining">7. Forward and backward chaining</h2>
+<p>Both work on <b>Horn clauses</b>, rules of the form (premise ∧ premise ∧ …) ⇒ conclusion, plus facts. The lecture's knowledge base:</p>
+<pre><code>P ⇒ Q        L ∧ M ⇒ P      B ∧ L ⇒ M      A ∧ P ⇒ L      A ∧ B ⇒ L      A      B</code></pre>
+<figure class="widget" id="w-fc">
+  <figcaption class="w-title">Forward chaining (data-driven) vs backward chaining (goal-driven): prove Q</figcaption>
+  <div class="controls"><label>Method <select id="fc-m"><option value="fc">Forward chaining</option><option value="bc">Backward chaining</option></select></label>
+  <button class="btn" type="button" id="fc-step">Step ▶</button><button class="btn ghost" type="button" id="fc-run">Run to end</button><button class="btn ghost" type="button" id="fc-reset">Reset</button></div>
+  <div class="row">
+    <div style="flex:1;min-width:250px"><table id="fc-rules" class="small"></table></div>
+    <div style="flex:1;min-width:250px"><pre id="fc-log" class="small" style="min-height:160px;max-height:260px;overflow:auto"></pre></div>
+  </div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> <b>forward</b> chaining starts from the facts A, B and fires any rule whose premises are all known (A ∧ B ⇒ L, then B ∧ L ⇒ M, then L ∧ M ⇒ P, then P ⇒ Q). It may derive things irrelevant to the query. <b>Backward</b> chaining starts from Q and only asks for what Q needs. Note how it avoids the loop P → L → P (A ∧ P ⇒ L needs P, which is already on the goal stack) and uses A ∧ B ⇒ L instead. Both are linear-time and complete for Horn clauses.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-fc"), log = AAI.$("#fc-log");
+  var R = [[["P"], "Q"], [["L", "M"], "P"], [["B", "L"], "M"], [["A", "P"], "L"], [["A", "B"], "L"]], FACTS = ["A", "B"];
+  var steps = [], k = 0;
+  function fc() { var count = R.map(function (r) { return r[0].length; }), inferred = {}, agenda = FACTS.slice(), out = [];
+    out.push({ msg: "Agenda = [" + agenda.join(", ") + "] (the known facts)", fired: -1, known: [] });
+    while (agenda.length) { var p = agenda.shift(); if (p === "Q") { out.push({ msg: "Pop Q: it's the query. Q is proved ✓", known: Object.keys(inferred).concat(["Q"]), done: true }); break; }
+      if (inferred[p]) continue; inferred[p] = true;
+      var fired = [];
+      R.forEach(function (r, i) { if (r[0].indexOf(p) >= 0) { count[i]--; if (count[i] === 0) { agenda.push(r[1]); fired.push(i); } } });
+      out.push({ msg: "Pop " + p + ", mark it known. " + (fired.length ? "All premises satisfied → fire " + fired.map(function (i) { return R[i][0].join(" ∧ ") + " ⇒ " + R[i][1]; }).join("; ") + "." : "No rule completed yet.") + " Agenda = [" + agenda.join(", ") + "]", fired: fired, known: Object.keys(inferred), counts: count.slice() }); }
+    return out; }
+  function bc() { var out = [], proved = {}, depth = 0;
+    function prove(q, stack) { var pad = new Array(stack.length + 1).join("   ");
+      if (FACTS.indexOf(q) >= 0) { out.push({ msg: pad + q + "? It's a known fact ✓" }); return true; }
+      if (proved[q]) { out.push({ msg: pad + q + "? Already proved ✓" }); return true; }
+      if (stack.indexOf(q) >= 0) { out.push({ msg: pad + q + "? Already on the goal stack: skip (avoid loop) ✗" }); return false; }
+      var rules = R.filter(function (r) { return r[1] === q; });
+      for (var i = 0; i < rules.length; i++) { out.push({ msg: pad + q + "? Try rule " + rules[i][0].join(" ∧ ") + " ⇒ " + q });
+        var ok = true; for (var j = 0; j < rules[i][0].length; j++) if (!prove(rules[i][0][j], stack.concat([q]))) { ok = false; break; }
+        if (ok) { proved[q] = true; out.push({ msg: pad + "⇒ " + q + " proved ✓" }); return true; } else out.push({ msg: pad + "rule failed for " + q }); }
+      return false; }
+    var r = prove("Q", []); out.push({ msg: r ? "Q is entailed ✓" : "Q not proved", done: true }); return out; }
+  function drawRules(s) { var t = AAI.clear(AAI.$("#fc-rules")); t.appendChild(AAI.el("tr", {}, [AAI.el("th", { text: "Rule / fact" }), AAI.el("th", { text: AAI.$("#fc-m").value === "fc" ? "premises still unknown" : "" })]));
+    R.forEach(function (r, i) { t.appendChild(AAI.el("tr", { style: s && s.fired && s.fired.indexOf && s.fired.indexOf(i) >= 0 ? "background:var(--recap-bg)" : "" }, [AAI.el("td", { text: r[0].join(" ∧ ") + " ⇒ " + r[1] }), AAI.el("td", { class: "num", text: s && s.counts ? s.counts[i] : (AAI.$("#fc-m").value === "fc" ? r[0].length : "") })])); });
+    FACTS.forEach(function (f) { t.appendChild(AAI.el("tr", {}, [AAI.el("td", { text: f + "  (fact)" }), AAI.el("td")])); }); }
+  function reset() { steps = AAI.$("#fc-m").value === "fc" ? fc() : bc(); k = 0; log.textContent = ""; drawRules(null); AAI.live(W, "Press <b>Step</b>."); AAI.$("#fc-step").disabled = false; }
+  function step() { if (k >= steps.length) return; var s = steps[k++]; log.textContent += s.msg + "\n"; log.scrollTop = 1e9; drawRules(s);
+    AAI.live(W, s.known ? "Known so far: {" + s.known.join(", ") + "}" : s.msg); AAI.$("#fc-step").disabled = k >= steps.length; }
+  AAI.$("#fc-step").addEventListener("click", step); AAI.$("#fc-run").addEventListener("click", function () { while (k < steps.length) step(); });
+  AAI.$("#fc-reset").addEventListener("click", reset); AAI.$("#fc-m").addEventListener("change", reset); reset();
+});
+</script>
+<div class="tablewrap"><table>
+<tr><th></th><th>Forward chaining</th><th>Backward chaining</th></tr>
+<tr><td>Direction</td><td>Facts → conclusions (data-driven)</td><td>Query → sub-goals (goal-driven)</td></tr>
+<tr><td>Like</td><td>Automatic, unconscious processing: object recognition, routine decisions</td><td>Problem solving: “Where are my keys?”, “How do I get into a PhD programme?”</td></tr>
+<tr><td>Risk</td><td>Lots of work irrelevant to the goal</td><td>Can loop: check the goal stack; cache proved/failed sub-goals</td></tr>
+<tr><td>Cost</td><td>Linear in KB size</td><td>Often much less than linear in KB size</td></tr>
+</table></div>
+
+<h2 id="resolution">8. Resolution</h2>
+<p>The <b>resolution rule</b>: from two clauses containing complementary literals, e.g. (A ∨ B) and (¬A ∨ C), conclude the <b>resolvent</b> (B ∨ C). Resolution is <b>complete for propositional logic</b>: with proof by contradiction it can prove anything that's entailed.</p>
+<pre><code>To prove α:  1. Convert KB to CNF and add ¬α.
+             2. Pick two clauses with complementary literals; add their resolvent.
+             3. If you derive the empty clause □ → contradiction → KB ⊨ α.
+             4. If no new clauses can be added → KB ⊭ α.</code></pre>
+<figure class="widget" id="w-res">
+  <figcaption class="w-title">Resolution prover</figcaption>
+  <div class="controls"><label>KB (any formula, converted to CNF for you) <input type="text" id="res-kb" size="40" value="(A | B) & (A -> C) & (B -> C)"></label></div>
+  <div class="controls"><label>Prove α <input type="text" id="res-q" size="16" value="C"></label> <button class="btn" type="button" id="res-go">Prove by contradiction</button></div>
+  <div class="controls small">Presets:
+    <button class="pill" type="button" data-kb="(A | B) & (A -> C) & (B -> C)" data-q="C">Lecture example</button>
+    <button class="pill" type="button" data-kb="(Study -> Pass) | (Persistence -> Pass)" data-q="(Study & Persistence) -> Pass">Tutorial Q3c</button>
+    <button class="pill" type="button" data-kb="(E -> D) & (C & F -> ~B) & (A <-> (B | E))" data-q="False">Tutorial Q4: contradiction?</button>
+    <button class="pill" type="button" data-kb="P & (P -> Q)" data-q="R">Not entailed</button>
+  </div>
+  <ol id="res-out" class="small"></ol>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> the lecture's proof resolves (A ∨ B) with (¬A ∨ C) to get (B ∨ C), then with (¬B ∨ C) to get C, which clashes with the added ¬C, giving □. The prover tries every pair, so only the clauses actually <i>used</i> in the proof are listed. To ask “is the KB itself contradictory?”, prove α = False (adding ¬False changes nothing): if □ appears, the KB is unsatisfiable.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-res");
+  function go() { var ol = AAI.clear(AAI.$("#res-out"));
+    try { var kb = Logic.parse(AAI.$("#res-kb").value), q = Logic.parse(AAI.$("#res-q").value); } catch (e) { AAI.live(W, "<span class='no'>Can't read:</span> " + e.message); return; }
+    var start = Logic.cnfClauses(kb), nq = Logic.cnfClauses({ t: "not", a: q });
+    var all = start.concat(nq.filter(function (c) { return !start.some(function (s) { return s.join() === c.join(); }); }));
+    var r = Logic.resolve(all, 600), num = {}, n = 0;
+    var shown = r.proved ? r.proof : r.list.slice(0, all.length);
+    shown.forEach(function (x) { num[x.id] = ++n; ol.appendChild(AAI.el("li", { html: "<code>" + Logic.showClause(x.c) + "</code> <span class='muted'>" + (x.from ? "resolve " + num[x.from[0]] + " and " + num[x.from[1]] + " on " + x.on : (x.id > start.length ? "negated query ¬α" : "from KB")) + "</span>" })); });
+    AAI.live(W, r.proved ? "<span class='ok'>Empty clause derived → KB ∧ ¬α is unsatisfiable → KB ⊨ α.</span>" : r.gaveUp ? "Gave up after many clauses." : "<span class='no'>No new clauses can be derived and □ never appeared → KB ⊭ α.</span> (" + r.list.length + " clauses in the final set; " + (r.list.length - all.length) + " resolvents.)"); }
+  AAI.$$("#w-res [data-kb]").forEach(function (b) { b.addEventListener("click", function () { AAI.$("#res-kb").value = b.getAttribute("data-kb"); AAI.$("#res-q").value = b.getAttribute("data-q"); go(); }); });
+  AAI.$("#res-go").addEventListener("click", go); go();
+});
+</script>
+<div class="callout recap"><b>Recap</b><p>Forward and backward chaining: linear-time and complete for Horn clauses. Resolution: complete for all of propositional logic, working on CNF clauses by refutation (add ¬α, derive □).</p></div>
+
+<h2 id="fol">9. First-order logic (FOL)</h2>
+<p>Propositional logic is <b>declarative</b>, handles partial/disjunctive/negated information, and is <b>compositional</b> and context-independent, but it has very limited expressive power. You can't say “pits cause breezes in adjacent squares” except by writing one sentence per square. FOL assumes the world contains:</p>
+<ul><li><b>objects</b> (people, houses, numbers, colours, wars…),</li><li><b>relations</b> (red, prime, brother of, bigger than, owns…),</li><li><b>functions</b> (father of, best friend, one more than…).</li></ul>
+<div class="tablewrap"><table class="small">
+<tr><th>Element</th><th>Examples</th></tr>
+<tr><td>Constants</td><td>KingJohn, 2, UCB</td></tr><tr><td>Predicates</td><td>Brother, &gt;</td></tr><tr><td>Functions</td><td>Sqrt, LeftLegOf</td></tr><tr><td>Variables</td><td>x, y, a, b</td></tr><tr><td>Connectives / equality / quantifiers</td><td>¬ ∧ ∨ ⇒ ⇔ · = · ∀ ∃</td></tr>
+</table></div>
+<p>An <b>atomic sentence</b> is predicate(term₁, …, termₙ) or term₁ = term₂, e.g. Brother(KingJohn, RichardTheLionheart). Sentences are true with respect to a <b>model</b> (objects and relations) and an <b>interpretation</b> (which object each constant names, which relation each predicate names).</p>
+<div class="tablewrap"><table class="small">
+<tr><th>Language</th><th>What exists (ontological commitment)</th><th>What we believe (epistemological)</th></tr>
+<tr><td>Propositional logic</td><td>facts</td><td>true / false / unknown</td></tr>
+<tr><td>First-order logic</td><td>facts, objects, relations</td><td>true / false / unknown</td></tr>
+<tr><td>Temporal logic</td><td>facts, objects, relations, times</td><td>true / false / unknown</td></tr>
+<tr><td>Probability theory</td><td>facts</td><td>degree of belief</td></tr>
+<tr><td>Fuzzy logic</td><td>facts + degree of truth</td><td>known interval value</td></tr>
+</table></div>
+<h3>Quantifiers</h3>
+<ul>
+<li><b>∀x P</b> is true iff P is true for <i>every</i> object, roughly a big ∧ of instances. “Everyone at Berkeley is smart”: ∀x At(x, Berkeley) <b>⇒</b> Smart(x).</li>
+<li><b>∃x P</b> is true iff P is true for <i>some</i> object, roughly a big ∨ of instances. “Someone at Stanford is smart”: ∃x At(x, Stanford) <b>∧</b> Smart(x).</li>
+</ul>
+<figure class="widget" id="w-fol">
+  <figcaption class="w-title">Quantifier playground: why ∀ goes with ⇒ and ∃ goes with ∧</figcaption>
+  <div class="tablewrap"><table id="fol-t" class="small"></table></div>
+  <div class="tablewrap"><table id="fol-s" class="small"></table></div>
+  <p class="w-live" aria-live="polite"></p>
+  <p class="w-notice"><b>What to notice:</b> tick boxes to change the model. “∀x At ∧ Smart” claims <i>everyone in the world</i> is at Berkeley and smart, which is almost always false (Richard isn't even at Berkeley). “∃x At ⇒ Smart” is true as soon as <i>anyone</i> is <b>not</b> at Berkeley (false ⇒ anything is true), so it says almost nothing. These are the two classic FOL mistakes.</p>
+</figure>
+<script>
+AAI.ready(function () {
+  var W = AAI.$("#w-fol"), objs = ["KingJohn", "Richard", "Ann", "Bob"], at = [true, false, true, false], smart = [true, true, false, false];
+  var t = AAI.$("#fol-t");
+  t.appendChild(AAI.el("tr", {}, ["Object x", "At(x, Berkeley)", "Smart(x)"].map(function (h) { return AAI.el("th", { text: h }); })));
+  objs.forEach(function (o, i) { var a = AAI.el("input", { type: "checkbox", "aria-label": o + " at Berkeley" }), s = AAI.el("input", { type: "checkbox", "aria-label": o + " smart" }); a.checked = at[i]; s.checked = smart[i];
+    a.addEventListener("change", function () { at[i] = a.checked; run(); }); s.addEventListener("change", function () { smart[i] = s.checked; run(); });
+    t.appendChild(AAI.el("tr", {}, [AAI.el("td", { text: o }), AAI.el("td", {}, [a]), AAI.el("td", {}, [s])])); });
+  function run() { var S = AAI.clear(AAI.$("#fol-s"));
+    var sents = [["∀x At(x,B) ⇒ Smart(x)", "∀", function (i) { return !at[i] || smart[i]; }, "correct for “everyone at Berkeley is smart”"],
+      ["∀x At(x,B) ∧ Smart(x)", "∀", function (i) { return at[i] && smart[i]; }, "mistake: “everyone is at Berkeley and smart”"],
+      ["∃x At(x,B) ∧ Smart(x)", "∃", function (i) { return at[i] && smart[i]; }, "correct for “someone at Berkeley is smart”"],
+      ["∃x At(x,B) ⇒ Smart(x)", "∃", function (i) { return !at[i] || smart[i]; }, "mistake: true if anyone isn't at Berkeley"]];
+    S.appendChild(AAI.el("tr", {}, ["Sentence"].concat(objs).concat(["Value", "Comment"]).map(function (h) { return AAI.el("th", { text: h }); })));
+    var msg = [];
+    sents.forEach(function (s) { var vals = objs.map(function (o, i) { return s[2](i); }); var v = s[1] === "∀" ? vals.every(Boolean) : vals.some(Boolean);
+      S.appendChild(AAI.el("tr", {}, [AAI.el("td", { html: "<code>" + s[0] + "</code>" })].concat(vals.map(function (x) { return AAI.el("td", { text: x ? "T" : "F" }); })).concat([AAI.el("td", { html: v ? "<span class='ok'>TRUE</span>" : "<span class='no'>FALSE</span>" }), AAI.el("td", { class: "small", text: s[3] })]))); msg.push(v ? "T" : "F"); });
+    AAI.live(W, "∀ = AND across the instance columns; ∃ = OR across them. Current values: " + msg.join(", ") + "."); }
+  run();
+});
+</script>
+<h3>Fun with sentences</h3>
+<ul class="small">
+<li>Brothers are siblings: ∀x, y Brother(x, y) ⇒ Sibling(x, y)</li>
+<li>Sibling is symmetric: ∀x, y Sibling(x, y) ⇔ Sibling(y, x)</li>
+<li>One's mother is one's female parent: ∀x, y Mother(x, y) ⇔ (Female(x) ∧ Parent(x, y))</li>
+<li>A first cousin is a child of a parent's sibling: ∀x, y FirstCousin(x, y) ⇔ ∃p, ps Parent(p, x) ∧ Sibling(ps, p) ∧ Parent(ps, y)</li>
+<li><b>Equality</b>: term₁ = term₂ is true iff both refer to the same object. Full sibling: ∀x, y Sibling(x, y) ⇔ [¬(x = y) ∧ ∃m, f ¬(m = f) ∧ Parent(m, x) ∧ Parent(f, x) ∧ Parent(m, y) ∧ Parent(f, y)]</li>
+</ul>
+<p>Entailment in FOL can't simply be checked by enumerating models: there are infinitely many (every domain size from 1 to ∞, every relation, every interpretation).</p>
+
+<h2 id="prolog">10. Logic programming and Prolog</h2>
+<p>Logic programming means <b>computation as inference</b>: write down what is true (a KB of facts and rules), then ask queries. Compare with ordinary programming, where you write how to compute. The lecture's joke: step 3 is “tea break” instead of “figure out the solution”, and debugging means finding false facts rather than procedural errors. <code>Capital(NewYork, US)</code> is easier to debug than <code>x := x + 2</code>.</p>
+<ul>
+<li><b>Prolog</b> = backward chaining with Horn clauses (+ extras), depth-first, left to right. A program is a set of clauses <code>head :- literal1, …, literaln.</code></li>
+<li>Efficient <b>unification</b> finds values for variables; built-in arithmetic, e.g. <code>X is Y*Z+3</code>.</li>
+<li><b>Closed-world assumption</b> (“negation as failure”): <code>alive(X) :- not dead(X).</code> means <code>alive(joe)</code> succeeds if <code>dead(joe)</code> can't be proved.</li>
+</ul>
+<pre><code>dfs(X) :- goal(X).
+dfs(X) :- successor(X, S), dfs(S).      % depth-first search in two lines
+
+append([], Y, Y).
+append([X|L], Y, [X|Z]) :- append(L, Y, Z).
+?- append(A, B, [1,2]).
+A = [],    B = [1,2] ;
+A = [1],   B = [2] ;
+A = [1,2], B = []</code></pre>
+<p class="small muted">Try it in SWI-Prolog / SWISH (swi-prolog.org), also on AppsAnywhere. Books: Bratko, <i>Prolog Programming for AI</i>; Clocksin &amp; Mellish, <i>Programming in Prolog</i>.</p>
+<div class="callout recap"><b>Summary</b><ul>
+<li>Logical agents apply inference to a KB to derive new information and make decisions.</li>
+<li>Syntax = structure; semantics = truth in models; entailment = necessary truth; inference = deriving sentences.</li>
+<li>Soundness: only entailed sentences. Completeness: all entailed sentences.</li>
+<li>Chaining is linear and complete for Horn clauses; resolution is complete for propositional logic.</li>
+<li>Propositional logic lacks expressive power, so FOL adds objects, relations, functions and quantifiers.</li></ul></div>
+</main>
+</body>
+</html>
