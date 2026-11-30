@@ -18,4 +18,13 @@
 
 ## Notes
 
-- The adversarial sheet mentions “Tut5search.ipynb” and a “Game Trees Interactive Guide”; neither was downloaded.
+- The adversarial sheet's “Tut5search.ipynb” is now here as `tutorial/Tut5-Game-Tree-Search.ipynb` (from upstream); the “Game Trees Interactive Guide” is still missing.
+
+## Imported from the previous cohort (upstream)
+
+From [saadmaz/IIT-L6-Year4](https://github.com/saadmaz/IIT-L6-Year4) (2025–26); see [`UPSTREAM.md`](../../UPSTREAM.md). Ours remain the standard where both exist.
+
+- `support/Guided-Tutorial-Adversarial-Search.pdf` — guided tutorial: minimax and alpha-beta activities
+- `support/Guided-Tutorial-Agents-and-PEAS.pdf` — guided tutorial: PEAS for delivery drones, with a possible solution
+- `support/previous-year/Tutorial-Intelligent-Agents-2025.pdf` — previous year's agents tutorial (definitions, PEAS for a self-driving car, aima-python setup)
+- `tutorial/Tut5-Game-Tree-Search.ipynb` — the `Tut5search.ipynb` the adversarial-games sheet asks for: minimax and alpha-beta on tic-tac-toe (AIMA code)

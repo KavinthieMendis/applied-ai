@@ -17,3 +17,10 @@
 ## Notes
 
 - The sheet refers to a “Tutorial week 7 interactive guide (KR section)”, which was not downloaded.
+
+## Imported from the previous cohort (upstream)
+
+From [saadmaz/IIT-L6-Year4](https://github.com/saadmaz/IIT-L6-Year4) (2025–26); see [`UPSTREAM.md`](../../UPSTREAM.md). Ours remain the standard where both exist.
+
+- `support/Guided-Tutorial-Logic.pdf` — guided tutorial: propositional logic, inference, predicate logic with worked truth tables
+- `support/previous-year/Tutorial-Weeks-5-6-2025.pdf` — previous year's KR sheet, with an extended CNF set (S1–S6) and a non-zero-sum game-tree question: extra practice

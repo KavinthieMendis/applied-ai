@@ -24,7 +24,8 @@
     { n: 7, title: "Machine Learning", dir: "week-07" },
     { n: 8, title: "Neural Networks", dir: "week-08" },
     { n: 9, title: "Deep Learning & Vision", dir: "week-09" },
-    { n: 10, title: "LLMs & Generative AI", dir: "week-10" }
+    { n: 10, title: "LLMs & Generative AI", dir: "week-10" },
+    { n: 11, title: "Reinforcement Learning", dir: "week-11" }
   ];
 
   // ---------- helpers exposed to widgets ----------
@@ -96,13 +97,20 @@
     var week = parseInt(body.getAttribute("data-week"), 10);
     var kind = body.getAttribute("data-kind"); // explained | tutorial
     var inWeek = !isNaN(week);
-    var root = inWeek ? "../" : "";
+    var inExam = body.getAttribute("data-section") === "exam";
+    var root = inWeek || inExam ? "../" : "";
 
     var nav = AAI.el("nav", { "aria-label": "Page navigation" });
     if (inWeek) {
       var w = WEEKS.filter(function (x) { return x.n === week; })[0];
       nav.appendChild(AAI.el("a", { href: "explained.html", "aria-current": kind === "explained" ? "page" : "false", text: "Week " + week + " · Explained simply" }));
-      nav.appendChild(AAI.el("a", { href: "tutorial.html", "aria-current": kind === "tutorial" ? "page" : "false", text: (week === 10 ? "Practice Q&A" : "Tutorial Q&A") }));
+      nav.appendChild(AAI.el("a", { href: "tutorial.html", "aria-current": kind === "tutorial" ? "page" : "false", text: "Tutorial Q&A" }));
+    }
+    if (inExam) {
+      [["index.html", "Exam prep"], ["ict-2021.html", "ICT 2021"], ["mock-2022.html", "Mock 2022"], ["mock-ict-2.html", "Mock ICT 2"], ["ict-2025-questions.html", "ICT 2025 set"]].forEach(function (l) {
+        var here = location.pathname.split("/").pop() === l[0];
+        nav.appendChild(AAI.el("a", { href: l[0], "aria-current": here ? "page" : "false", text: l[1] }));
+      });
     }
     var themeBtn = AAI.el("button", { class: "iconbtn", id: "themeBtn", type: "button", "aria-label": "Toggle light or dark theme" });
     function paintThemeBtn() { themeBtn.textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "☀️ Light" : "🌙 Dark"; }
@@ -149,7 +157,7 @@
     // pager across all pages in order
     if (inWeek) {
       var seq = [];
-      WEEKS.forEach(function (x) { seq.push({ href: "../" + x.dir + "/explained.html", label: "Week " + x.n + " · Explained", n: x.n, k: "explained" }); seq.push({ href: "../" + x.dir + "/tutorial.html", label: "Week " + x.n + " · " + (x.n === 10 ? "Practice" : "Tutorial"), n: x.n, k: "tutorial" }); });
+      WEEKS.forEach(function (x) { seq.push({ href: "../" + x.dir + "/explained.html", label: "Week " + x.n + " · Explained", n: x.n, k: "explained" }); seq.push({ href: "../" + x.dir + "/tutorial.html", label: "Week " + x.n + " · Tutorial", n: x.n, k: "tutorial" }); });
       var i = seq.findIndex(function (s) { return s.n === week && s.k === kind; });
       var pager = AAI.el("div", { class: "pager" });
       pager.appendChild(i > 0 ? AAI.el("a", { href: seq[i - 1].href, text: "← " + seq[i - 1].label }) : AAI.el("span"));
@@ -179,7 +187,8 @@
     var cards = AAI.$$(".qa");
     if (!cards.length) return;
     var week = document.body.getAttribute("data-week");
-    var key = function (id) { return "aai-qa-w" + week + "-" + id; };
+    var sid = document.body.getAttribute("data-store") || ("w" + week);   // exam pages set data-store
+    var key = function (id) { return "aai-qa-" + sid + "-" + id; };
     var MIN = 15;
 
     var prog = AAI.el("div", { class: "progress", "aria-live": "polite" });
@@ -197,7 +206,7 @@
       AAI.clear(txt);
       txt.appendChild(AAI.el("span", { text: rev + " of " + cards.length + " answers unlocked · " + got + " marked “Got it”" }));
       txt.appendChild(reset);
-      store("aai-progress-w" + week, JSON.stringify({ revealed: rev, total: cards.length, got: got }));
+      store("aai-progress-" + sid, JSON.stringify({ revealed: rev, total: cards.length, got: got }));
     }
     reset.addEventListener("click", function () {
       if (!confirm("Clear every attempt and mark on this page?")) return;
@@ -234,15 +243,36 @@
       hideBtn.addEventListener("click", function () { state.revealed = false; save(); paint(); });
       mark.appendChild(hideBtn);
 
+      // multiple-choice cards: <ol class="qa-opts" data-answer="i">. Picking an option is the attempt.
+      var opts = AAI.$("ol.qa-opts", c), optBtns = [];
+      if (opts) {
+        c.optRight = parseInt(opts.getAttribute("data-answer"), 10);
+        AAI.$$("li", opts).forEach(function (li, k) {
+          var b = AAI.el("button", { type: "button", html: String.fromCharCode(65 + k) + ". " + li.innerHTML });
+          li.innerHTML = ""; li.appendChild(b); optBtns.push(b);
+          b.addEventListener("click", function () { if (state.revealed) return; state.choice = k; save(); paint(); });
+        });
+        ta.hidden = true; paperLbl.hidden = true;
+      }
+
       var anchor = ans || null;
       c.insertBefore(ta, anchor); c.insertBefore(row, anchor); if (hint) c.insertBefore(hint, anchor);
       c.appendChild(mark);
 
-      function ok() { return ta.value.trim().length >= MIN || paper.checked; }
+      function ok() { return opts ? typeof state.choice === "number" : (ta.value.trim().length >= MIN || paper.checked); }
       function save() { state.attempt = ta.value; state.paper = paper.checked; store(key(c.id), JSON.stringify(state)); }
       function paint() {
         var n = ta.value.trim().length;
         btn.disabled = !ok() || state.revealed;
+        if (opts) {
+          count.textContent = state.revealed ? (state.choice === c.optRight ? "✓ Your choice matches." : "✗ You chose " + String.fromCharCode(65 + state.choice) + ".") : (ok() ? "Ready — check yourself." : "Pick an option to unlock");
+          optBtns.forEach(function (b, k) {
+            b.classList.toggle("chosen", k === state.choice);
+            b.classList.toggle("right", !!state.revealed && k === c.optRight);
+            b.classList.toggle("wrong", !!state.revealed && k === state.choice && k !== c.optRight);
+            b.setAttribute("aria-pressed", k === state.choice ? "true" : "false");
+          });
+        } else
         count.textContent = state.revealed ? "" : (ok() ? "Ready — check yourself." : "Write at least " + MIN + " characters to unlock (" + n + "/" + MIN + ")");
         if (ans) ans.hidden = !state.revealed;
         c.classList.toggle("revealed", !!state.revealed);
@@ -289,6 +319,7 @@
       AAI.$$(".mcq button").forEach(function (b) { b.click(); n++; });
       AAI.$$(".qa").forEach(function (c) {
         var ta = AAI.$("textarea", c); ta.value = "self-test attempt long enough"; ta.dispatchEvent(new Event("input"));
+        var ob = AAI.$("ol.qa-opts button", c); if (ob) ob.click();
         AAI.$$(".qa-bar .btn", c).forEach(function (b) { b.click(); });
         var a = AAI.$(".qa-a", c);
         if (a && a.hidden) errors.push("qa " + c.id + " did not reveal");

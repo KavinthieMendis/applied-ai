@@ -67,7 +67,24 @@
   <h3>A4. Notebook and interactive guide</h3>
   <p>The sheet asks you to work through “Tut5search.ipynb” and the “Game Trees Interactive Guide”.</p>
   <div class="qa-a">
-    <p>Neither file is in this repository (only <code>Tut3-Search.ipynb</code> and <code>Agents.ipynb</code> were downloaded), so check Blackboard. Meanwhile, the <a href="../week-03/explained.html">week-3 explainer</a> covers the same ground interactively: minimax tic-tac-toe with node counts, an editable alpha-beta stepper, move ordering, and expectiminimax.</p>
+    <p>The notebook is now in the repo as <code>tutorial/Tut5-Game-Tree-Search.ipynb</code> (imported from the previous cohort's copy; see <code>UPSTREAM.md</code>). It implements <code>minimax_search</code> and <code>alphabeta_search</code> on tic-tac-toe with the AIMA classes and plays random vs alpha-beta players. The alpha-beta player never loses, and two optimal players always draw. Its exercise: add print statements to trace how each algorithm runs. The “Game Trees Interactive Guide” still isn't available. The <a href="../week-03/explained.html">week-3 explainer</a> covers the same ground interactively: minimax tic-tac-toe with node counts, an editable alpha-beta stepper, move ordering, and expectiminimax.</p>
+  </div>
+</article>
+
+<article class="qa" id="a5">
+  <h3>A5. Tut5 notebook, Exercise 2: play two random players</h3>
+  <div class="qa-a">
+<pre><code>play_game(TicTacToe(), dict(X=random_player, O=random_player), verbose=True).utility</code></pre>
+    <p>The utility is +1 if X wins, −1 if O wins, 0 for a draw. Run it several times: random play produces all three outcomes, unlike alpha-beta vs alpha-beta, which always draws.</p>
+  </div>
+</article>
+<article class="qa" id="a6">
+  <h3>A6. Tut5 notebook, Exercise 3: a 4 × 4 board. How large can the tree get?</h3>
+  <div class="qa-hint">Count move sequences: the first player has 16 choices, then 15, … Compare with 9 · 8 · … on 3 × 3.</div>
+  <div class="qa-a">
+<pre><code>game = TicTacToe(height=4, width=4, k=4)      # 4 in a row on 4 × 4 (or keep k=3)
+play_game(game, dict(X=random_player, O=player(alphabeta_search)), verbose=True)</code></pre>
+    <p><b>Worst-case size</b> (ignoring games that end early): 3 × 3 has at most 9! = 362,880 complete move sequences (986,410 nodes counting every partial game). On 4 × 4 that becomes 16! ≈ <b>2.1 × 10<sup>13</sup></b> sequences (≈ 5.7 × 10<sup>13</sup> nodes), about 57 million times bigger. Full minimax becomes impractically slow; alpha-beta helps (at best O(b<sup>m/2</sup>)) but is still very slow without a depth cut-off and an evaluation function, which is exactly the lecture's point about real games.</p>
   </div>
 </article>
 

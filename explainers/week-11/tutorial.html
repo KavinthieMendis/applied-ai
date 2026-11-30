@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 11 · Reinforcement learning tutorial — Q&amp;A</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/app.js"></script>
+</head>
+<body data-week="11" data-kind="tutorial">
+<main class="content">
+<p class="tag">Week 11 · Tutorial: Reinforcement Learning</p>
+<h1>RL tutorial: questions &amp; answers</h1>
+<p class="lede">Two exercise sheets on Q-learning in grid worlds and on learning tic-tac-toe by self-play, plus the lecture's worked examples.</p>
+<p class="small muted">Sheets (previous cohort's copies, see <code>UPSTREAM.md</code>): <code>weeks/week-11-reinforcement-learning/tutorial/Tutorial-11-Reinforcement-Learning.pdf</code> and <code>tutorial/solutions/Tutorial-11-RL-2023-24-with-solutions.pdf</code> (official solutions by Dr Dracopoulos). All code below was run, and its output is quoted. Help: <a href="explained.html">Week 11 explained</a>.</p>
+<span class="qa-intro-end"></span>
+
+<h2 id="quick">Short questions (2023/24 sheet and lecture)</h2>
+<article class="qa" id="e1">
+  <h3>Q1. ε-greedy with two actions and ε = 0.5: what's the probability the greedy action is selected?</h3>
+  <p>(a) 0.5 (b) 0.25 (c) 0.75 (d) 0 (e) 1.0</p>
+  <div class="qa-a"><p><b>(c) 0.75</b> (official). 0.5 chance of exploiting (greedy for sure) + 0.5 × ½ chance that a random pick happens to be the greedy action = 0.5 + 0.25. In general P = (1 − ε) + ε/n. The lecture's own example: ε = 0.2, 2 actions gives 0.8 + 0.1 = 0.9.</p></div>
+</article>
+<article class="qa" id="e2">
+  <h3>Q2. One Q-learning update: what is the new Q̂(s₁, down)? (γ = 0.9)</h3>
+  <p>Grid s₁ s₂ G / s₃ s₄ s₅; only moves into G give reward 100. The figure of current Q̂ values shows, for example, Q̂(s₁, right) = 72 and Q̂(s₂, left) = 63; the actions out of s₃ currently have Q̂ values 63 and 81 (see the sheet's Figure 2). Options: (a) 63 (b) 81 (c) 0.9 × 72 = 64.8 (d) 0.9 × 63 = 56.7 (e) 0.9 × 81 = 72.9 (f) 90.</p>
+  <div class="qa-hint">Moving down from s₁ lands in s₃ with reward 0. Use the <i>best</i> Q̂ out of s₃.</div>
+  <div class="qa-a"><p><b>(e) 72.9</b> (official). Q̂(s₁, down) ← r + γ max<sub>a′</sub> Q̂(s₃, a′) = 0 + 0.9 × max{63, 81} = 72.9.</p></div>
+</article>
+<article class="qa" id="e3">
+  <h3>Q3. Lecture slide 20: agent in s₁ moves right to s₂; Q̂(s₂, ·) = 63, 81, 100. New Q̂(s₁, right)?</h3>
+  <div class="qa-a"><p>0 + 0.9 × max{63, 81, 100} = <b>90</b>. Note the lecture's property: with non-negative rewards, Q̂ only increases (Q̂ₙ₊₁ ≥ Q̂ₙ) and never exceeds the true Q. Try the “Lecture slide 20 example” button on the explainer.</p></div>
+</article>
+<article class="qa" id="e4">
+  <h3>Q4. Why learn Q instead of V*?</h3>
+  <div class="qa-a"><p>Acting from V* needs π*(s) = argmax<sub>a</sub>[r(s, a) + γV*(δ(s, a))], i.e. knowledge of the reward function r and the transition function δ, which the agent usually doesn't have. Q(s, a) already includes “reward + γ × value of where you land”, so π*(s) = argmax<sub>a</sub> Q(s, a) works <b>without a model</b>.</p></div>
+</article>
+
+<h2 id="grid">Programming exercises</h2>
+<article class="qa" id="p1">
+  <h3>Exercise 1. Q-learning on the 5 × 4 grid (goal G top-right, reward 100, γ = 0.9). What is the optimal policy?</h3>
+  <p>The agent starts at S (bottom row, second column) and moves N/E/S/W; all other rewards are 0.</p>
+  <div class="qa-hint">Start from the module's solution code for the 2 × 3 grid: only the state set and transitions change. Q-learning learns the values even while exploring randomly (it's off-policy).</div>
+  <div class="qa-a">
+<pre><code>import random
+
+ROWS, COLS = 4, 5
+GOAL = (0, 4)                      # top-right, reward +100
+TRAP = None                        # Exercise 2: set to (3, 4) with reward -100
+START = (3, 1)
+GAMMA = 0.9
+ACTIONS = {&#x27;N&#x27;: (-1, 0), &#x27;E&#x27;: (0, 1), &#x27;S&#x27;: (1, 0), &#x27;W&#x27;: (0, -1)}
+
+def step(s, a):
+    &quot;&quot;&quot;Deterministic move; bumping into the edge leaves you where you are.&quot;&quot;&quot;
+    r, c = s[0] + ACTIONS[a][0], s[1] + ACTIONS[a][1]
+    s2 = (min(max(r, 0), ROWS - 1), min(max(c, 0), COLS - 1))
+    reward = 100 if s2 == GOAL else (-100 if s2 == TRAP else 0)
+    return s2, reward
+
+def terminal(s):
+    return s == GOAL or s == TRAP
+
+def q_learning(episodes=5000, seed=0):
+    random.seed(seed)
+    Q = {(r, c): {a: 0.0 for a in ACTIONS} for r in range(ROWS) for c in range(COLS)}
+    states = [s for s in Q if not terminal(s)]
+    for _ in range(episodes):
+        s = random.choice(states)             # random start state, as in the module&#x27;s solution
+        while not terminal(s):
+            a = random.choice(list(ACTIONS))  # explore at random (Q-learning is off-policy)
+            s2, r = step(s, a)
+            future = 0 if terminal(s2) else max(Q[s2].values())
+            Q[s][a] = r + GAMMA * future      # deterministic update: Q(s,a) &lt;- r + γ max Q(s&#x27;,a&#x27;)
+            s = s2
+    return Q
+
+def greedy_path(Q, s=START):
+    path = [s]
+    while not terminal(s) and len(path) &lt; 20:
+        a = max(Q[s], key=Q[s].get)
+        s, _ = step(s, a)
+        path.append((a, s))
+    return path
+
+if __name__ == &quot;__main__&quot;:
+    for trap in (None, (3, 4)):
+        TRAP = trap
+        Q = q_learning()
+        print(&quot;TRAP =&quot;, TRAP)
+        for r in range(ROWS):
+            print(&quot;  &quot;.join(&quot;  G  &quot; if (r, c) == GOAL else &quot; -100&quot; if (r, c) == TRAP
+                            else f&quot;{max(Q[(r, c)].values()):5.1f}&quot; for c in range(COLS)))
+        print(&quot;greedy path from S:&quot;, greedy_path(Q))
+        if TRAP: print(&quot;Q at (3,3):&quot;, {a: round(v, 1) for a, v in Q[(3, 3)].items()})
+</code></pre>
+    <p><b>Output</b> (max<sub>a</sub> Q̂ per cell after 5,000 episodes; identical to value iteration):</p>
+<pre><code> 72.9   81.0   90.0  100.0    G
+ 65.6   72.9   81.0   90.0  100.0
+ 59.0   65.6   72.9   81.0   90.0
+ 53.1   59.0   65.6   72.9   81.0</code></pre>
+    <p><b>Optimal policy</b>: every move that gets one step closer to G: <b>up or right</b>, whichever stays inside the grid. From S the shortest routes take 3 × up and 3 × right in any order (6 moves). All are optimal, with V(S) = 0.9⁵ × 100 = <b>59.0</b>. The run above happened to choose N, N, N, E, E, E.</p>
+  </div>
+</article>
+<article class="qa" id="p2">
+  <h3>Exercise 2. Add a second goal in the lower-right corner with reward −100. How does the optimal policy change?</h3>
+  <div class="qa-a">
+    <p>Set <code>TRAP = (3, 4)</code> (the reward −100 and episode end are already handled). Output: <b>the values and the optimal route from S don't change</b>. The only difference is that states next to the trap learn to avoid stepping into it: in the cell to its left, Q̂(E) = −100 while Q̂(N) = 72.9, so the greedy action is up. The cell above it (value 90) also just goes up. Because the shortest routes to G never needed that corner, the policy is unchanged. A −100 square only matters if it sits on the way, or if the agent acts randomly while exploring (ε-greedy).</p>
+<pre><code>Q at (3,3): {'N': 72.9, 'E': -100.0, 'S': 65.6, 'W': 59.0}</code></pre>
+  </div>
+</article>
+<article class="qa" id="p3">
+  <h3>Exercise 3. Two machines learn tic-tac-toe by playing each other (lecture formula (1), ε = 0.1); then a human plays the trained machine.</h3>
+  <div class="qa-hint">Store V(board) per player (start: win = 1, loss/draw = 0, otherwise 0.5). After each greedy move, apply V(S<sub>t</sub>) ← V(S<sub>t</sub>) + α[V(S<sub>t+1</sub>) − V(S<sub>t</sub>)].</div>
+  <div class="qa-a">
+<pre><code>import random
+
+LINES = [(0,1,2),(3,4,5),(6,7,8),(0,3,6),(1,4,7),(2,5,8),(0,4,8),(2,4,6)]
+
+def winner(b):
+    for i, j, k in LINES:
+        if b[i] != &#x27; &#x27; and b[i] == b[j] == b[k]:
+            return b[i]
+    return &#x27;draw&#x27; if &#x27; &#x27; not in b else None
+
+class Learner:
+    &quot;&quot;&quot;Learns V(state) = estimated chance of winning, for one player (&#x27;X&#x27; or &#x27;O&#x27;).&quot;&quot;&quot;
+    def __init__(self, me, alpha=0.1, epsilon=0.1):
+        self.me, self.alpha, self.epsilon, self.V = me, alpha, epsilon, {}
+    def value(self, b):
+        b = &#x27;&#x27;.join(b)
+        if b not in self.V:
+            w = winner(b)
+            self.V[b] = 1.0 if w == self.me else 0.0 if w is not None else 0.5   # loss or draw = 0
+        return self.V[b]
+    def move(self, b, learn=True):
+        moves = [i for i, c in enumerate(b) if c == &#x27; &#x27;]
+        after = {i: b[:i] + [self.me] + b[i+1:] for i in moves}
+        if learn and random.random() &lt; self.epsilon:             # exploration step
+            i = random.choice(moves); greedy = False
+        else:                                                     # exploitation (greedy) step
+            i = max(moves, key=lambda m: self.value(after[m])); greedy = True
+        return i, after[i], greedy
+    def update(self, prev, new):
+        &quot;&quot;&quot;Lecture formula (1): V(S_t) &lt;- V(S_t) + alpha [V(S_t+1) - V(S_t)]&quot;&quot;&quot;
+        p, n = &#x27;&#x27;.join(prev), &#x27;&#x27;.join(new)
+        self.V[p] = self.value(prev) + self.alpha * (self.value(new) - self.value(prev))
+
+def self_play(games=20000, seed=1):
+    random.seed(seed)
+    players = {&#x27;X&#x27;: Learner(&#x27;X&#x27;), &#x27;O&#x27;: Learner(&#x27;O&#x27;)}
+    for _ in range(games):
+        b, last = [&#x27; &#x27;] * 9, {&#x27;X&#x27;: None, &#x27;O&#x27;: None}
+        turn = &#x27;X&#x27;
+        while winner(b) is None:
+            p = players[turn]
+            _, b, greedy = p.move(b)
+            if last[turn] is not None and greedy:                 # update only after greedy moves
+                p.update(last[turn], b)
+            last[turn] = b
+            turn = &#x27;O&#x27; if turn == &#x27;X&#x27; else &#x27;X&#x27;
+        for t in &#x27;XO&#x27;:                                            # back up the final result to both players
+            if last[t] is not None:
+                players[t].update(last[t], b)
+    return players
+
+def vs_random(player, games=1000):
+    results = {&#x27;win&#x27;: 0, &#x27;draw&#x27;: 0, &#x27;loss&#x27;: 0}
+    for _ in range(games):
+        b, turn = [&#x27; &#x27;] * 9, &#x27;X&#x27;
+        while winner(b) is None:
+            if turn == player.me: _, b, _ = player.move(b, learn=False)
+            else:
+                i = random.choice([i for i, c in enumerate(b) if c == &#x27; &#x27;]); b = b[:i] + [turn] + b[i+1:]
+            turn = &#x27;O&#x27; if turn == &#x27;X&#x27; else &#x27;X&#x27;
+        w = winner(b)
+        results[&#x27;draw&#x27; if w == &#x27;draw&#x27; else &#x27;win&#x27; if w == player.me else &#x27;loss&#x27;] += 1
+    return results
+
+def play_human(player):
+    &quot;&quot;&quot;Task 2: you play O against the trained X machine.&quot;&quot;&quot;
+    b, turn = [&#x27; &#x27;] * 9, &#x27;X&#x27;
+    while winner(b) is None:
+        if turn == &#x27;X&#x27;: _, b, _ = player.move(b, learn=False)
+        else:
+            print(&#x27;\n&#x27;.join(&#x27; | &#x27;.join(b[r*3:r*3+3]) for r in range(3)))
+            i = int(input(&#x27;Your move (0-8): &#x27;)); b = b[:i] + [&#x27;O&#x27;] + b[i+1:]
+        turn = &#x27;O&#x27; if turn == &#x27;X&#x27; else &#x27;X&#x27;
+    print(&#x27;\n&#x27;.join(&#x27; | &#x27;.join(b[r*3:r*3+3]) for r in range(3)), &#x27;\nResult:&#x27;, winner(b))
+
+if __name__ == &#x27;__main__&#x27;:
+    players = self_play()
+    print(&#x27;states learned by X:&#x27;, len(players[&#x27;X&#x27;].V))
+    print(&#x27;X vs random:&#x27;, vs_random(players[&#x27;X&#x27;]))
+    print(&#x27;O vs random:&#x27;, vs_random(players[&#x27;O&#x27;]))
+</code></pre>
+    <p><b>Output</b> (20,000 self-play games, then 1,000 test games each, without exploration):</p>
+<pre><code>states learned by X: 2543
+X vs random: {'win': 987, 'draw': 13, 'loss': 0}
+O vs random: {'win': 860, 'draw': 51, 'loss': 89}</code></pre>
+    <p>Call <code>play_human(players['X'])</code> to play against it (task 2). X learns almost perfect play against a random opponent; O (moving second) is weaker because it learned against a <i>good</i> X, so random openings reach positions it rarely saw. Compare with week 3: minimax needs no training but searches every game; RL learns values from experience and then just looks one move ahead.</p>
+  </div>
+</article>
+<article class="qa" id="p4">
+  <h3>Exercise (2023/24 sheet). Run Q-learning on the 2 × 3 grid until the values stop changing. Check against the lecture's Figure 4.</h3>
+  <div class="qa-a"><p>The official solution (by Dr Dracopoulos) starts each episode in a random state, picks random actions, applies Q̂(s, a) ← r + 0.9 · max Q̂(s′, a′), and runs 10,000 episodes. The converged values match Figure 4: moves into G = <b>100</b>; one step further = <b>90</b>; then <b>81</b>; then <b>72.9</b> (printed as 72 on the slide). The live Q-learning widget on the explainer runs the same algorithm in your browser.</p></div>
+</article>
+</main>
+</body>
+</html>

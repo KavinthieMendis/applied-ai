@@ -11,7 +11,7 @@ CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 OUT="${OUT:-${TMPDIR:-/tmp}/explainer-shots}"
 mkdir -p "$OUT"
 fail=0
-for f in explainers/index.html explainers/week-*/*.html; do
+for f in explainers/index.html explainers/week-*/*.html explainers/exam-prep/*.html; do
   url="file://$PWD/$f?selftest"
   dom=$("$CHROME" --headless=new --disable-gpu --no-first-run --window-size=500,900 --virtual-time-budget=4000 --dump-dom "$url" 2>/dev/null)   # 500px = narrowest headless width
   st=$(printf '%s' "$dom" | grep -o 'data-selftest="[^"]*"' | head -1)
@@ -27,7 +27,7 @@ for f in explainers/index.html explainers/week-*/*.html; do
   fi
 done
 # broken local links (href/src that are relative files)
-for f in explainers/index.html explainers/week-*/*.html; do
+for f in explainers/index.html explainers/week-*/*.html explainers/exam-prep/*.html; do
   d=$(dirname "$f")
   grep -o 'href="[^"#:]*\.\(html\|css\|js\|pdf\|ipynb\|md\|docx\)"' "$f" | sed 's/href="//;s/"$//' | while read -r l; do
     [ -e "$d/$l" ] || { echo "BROKEN LINK $f -> $l"; }

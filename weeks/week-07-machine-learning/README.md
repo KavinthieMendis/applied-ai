@@ -14,3 +14,9 @@
 ## Support
 
 - `support/Visual-Overview-Lecture-Week-07.epub` — 12 illustrated posters (opens in Apple Books): ML overview, the `temp` split variables, z-score vs IQR, validation, linear regression, intercept by hand, gradient descent ×2, decision trees, k-means, reinforcement learning, evaluating classifiers.
+
+## Imported from the previous cohort (upstream)
+
+From [saadmaz/IIT-L6-Year4](https://github.com/saadmaz/IIT-L6-Year4) (2025–26); see [`UPSTREAM.md`](../../UPSTREAM.md). Ours remain the standard where both exist.
+
+- `support/Guided-Tutorial-Machine-Learning.pdf` — guided tutorial: supervised/unsupervised learning in scikit-learn (Iris, house prices)

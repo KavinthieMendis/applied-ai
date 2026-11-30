@@ -3,19 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Week 10 · LLMs &amp; generative AI — practice Q&amp;A</title>
+<title>Week 10 · Generative AI tutorial — Q&amp;A</title>
 <link rel="stylesheet" href="../assets/style.css">
 <script src="../assets/app.js"></script>
 </head>
 <body data-week="10" data-kind="tutorial">
 <main class="content">
-<p class="tag">Week 10 · Practice questions (no official tutorial sheet in this repository)</p>
-<h1>LLMs &amp; generative AI: practice Q&amp;A</h1>
-<p class="lede">Self-test questions built from the week-10 lecture's learning outcomes, in the style of the in-class test (short answer and calculation).</p>
-<div class="callout warn"><b>Not an official sheet</b><p>No week-10 tutorial was downloaded, so these questions were written from <code>weeks/week-10-llms-generative-ai/lecture/Lecture-10-LLMs-and-Generative-AI.pdf</code>. Each answer only uses facts from that lecture. If a tutorial sheet appears on Blackboard, add it to <code>weeks/week-10-llms-generative-ai/tutorial/</code>.</p></div>
+<p class="tag">Week 10 · Tutorial: Generative AI (genAI) + practice questions</p>
+<h1>Generative AI tutorial: questions &amp; answers</h1>
+<p class="lede">Part 1 is the official tutorial: definitions, fine-tuning GPT-2, and training a GAN that draws digits. Part 2 is extra self-test questions built from the lecture, in the in-class-test style.</p>
+<p class="small muted">Sheet: <code>weeks/week-10-llms-generative-ai/tutorial/Tutorial-10-GenAI-LLMs.pdf</code>; notebooks <code>LLMs_tutorial.ipynb</code> and <code>GAN_tutorial.ipynb</code> (run in Colab with a T4 GPU). These come from the previous cohort's copy (see <code>UPSTREAM.md</code>). If this year's sheet on Blackboard differs, it wins. Quoted outputs are from the copy's saved run; yours will differ because generation is sampled.</p>
 <span class="qa-intro-end"></span>
 
-<h2 id="core">How LLMs work</h2>
+<h2 id="official">Part 1: Official tutorial</h2>
+<article class="qa" id="t1">
+  <h3>T1. Define: variational auto-encoder, GAN, transformer, domain adaptation</h3>
+  <div class="qa-a"><ul>
+    <li><b>Variational auto-encoder (VAE)</b>: an encoder compresses the input into a small <i>latent space</i> described as a probability (Gaussian) distribution, and a decoder reconstructs data from it. Trained so the output resembles the input; you generate new data by sampling the latent space and decoding.</li>
+    <li><b>Generative adversarial network (GAN)</b>: two networks trained against each other. The <i>generator</i> turns random noise into fake samples; the <i>discriminator</i> classifies real vs fake. Training continues until the discriminator can no longer tell them apart, so the fakes share the statistics of the training data.</li>
+    <li><b>Transformer</b>: a neural architecture (2017) built on <i>self-attention</i>, where every token looks at every other token to decide what's relevant, processing all positions in parallel (with position information added). It's the basis of LLMs, which generate text one token at a time.</li>
+    <li><b>Domain adaptation</b>: taking a model trained on one data distribution (the source domain, e.g. general web text) and adapting it to perform well on a different but related one (the target domain, e.g. movie reviews), usually by continuing training on target data. It's a form of <i>transfer learning</i>, and Part 2 of the LLM notebook does exactly this.</li>
+  </ul></div>
+</article>
+<article class="qa" id="t2">
+  <h3>T2. GPT-2, part 1: evaluate the quality of the outputs for several prompts</h3>
+  <div class="qa-hint">Look at fluency, staying on topic, factual accuracy, repetition, and whether the same prompt gives the same text twice.</div>
+  <div class="qa-a">
+    <p>Typical observations: output is <b>fluent and grammatical</b> but drifts off topic, makes unsupported or contradictory claims, and often <b>repeats phrases</b>. The saved run for “I love AI” rambles (“It's the best thing ever… it is the only thing that we know about the world”). Running the same prompt again gives different text because tokens are <b>sampled</b>. GPT-2 (2019, small by today's standards, no instruction or preference tuning) doesn't follow instructions or answer questions reliably; it continues text. That is exactly the gap that instruction tuning and preference tuning close (lecture: training stages).</p>
+  </div>
+</article>
+<article class="qa" id="t3">
+  <h3>T3. GPT-2, part 2: after fine-tuning on IMDB reviews, what happened to the output for the same prompt?</h3>
+  <div class="qa-a">
+    <p>It now <b>sounds like a movie review</b>. The saved run's answer to “I love AI” became: “I love AI. I love the story. And it has a lot of interesting characters. And the plot is pretty good… but the characters are not very interesting…”, about plot and characters and quite repetitive. Fine-tuning on 100 batches of IMDB reviews (3 epochs, learning rate 1e-5) shifted the next-token probabilities towards the review domain: <b>domain adaptation / transfer learning</b>. You won't get the same text (sampling), but you should get <i>similar</i> review-style text. The training accuracy is low (≈ 0.33 next-token accuracy) and the loss only fell from 3.80 to 3.58, yet the style changes clearly, because style is easy to learn.</p>
+  </div>
+</article>
+<article class="qa" id="t4">
+  <h3>T4. GAN: is the MNIST training set balanced?</h3>
+  <div class="qa-a"><p><b>Roughly balanced.</b> 60,000 images; per digit: 0: 5,923 · 1: 6,742 · 2: 5,958 · 3: 6,131 · 4: 5,842 · 5: 5,421 · 6: 5,918 · 7: 6,265 · 8: 5,851 · 9: 5,949. Every class is within about ±12% of the 6,000 average (fewest 5s, most 1s), so no class is rare. That isn't perfectly balanced like Fashion-MNIST's 6,000 each, but close enough that plain training works.</p></div>
+</article>
+<article class="qa" id="t5">
+  <h3>T5. GAN: how do the generator and discriminator work and learn?</h3>
+  <div class="qa-a">
+    <ul>
+      <li><b>Generator</b>: 100 random numbers (noise) → <code>Dense(7·7·256)</code> → reshape → <code>Conv2DTranspose</code> layers that upsample 7×7 → 14×14 → 28×28 → one-channel image with <code>tanh</code> (pixels in [−1, 1], matching the data normalised by (x − 127.5)/127.5). Before training its output is just noise.</li>
+      <li><b>Discriminator</b>: a small CNN (Conv2D with stride 2, then <code>Dense(1)</code>) outputting one logit: real vs fake.</li>
+      <li><b>Losses</b> (binary cross-entropy): the discriminator is rewarded for labelling real images 1 and fakes 0; the generator is rewarded when the discriminator labels its fakes 1. Two optimisers update the two networks in turn each batch: a zero-sum contest (week 3's adversarial idea, applied to learning).</li>
+      <li>Over 50 epochs the fixed-seed sample grid goes from noise to blobs to recognisable digits.</li>
+    </ul>
+  </div>
+</article>
+
+<h2 id="practice">Part 2: Practice questions (built from the lecture)</h2>
+
+<h3>How LLMs work</h3>
 <article class="qa" id="p1">
   <h3>P1. Define generative AI. Is an LLM a classifier?</h3>
   <div class="qa-a"><p>Generative AI is any model that <b>produces new content</b> (text, images, audio, video, code, molecules) rather than only labelling or predicting something about its input. The term describes what the system does, not an architecture. An LLM is generative, yet at each step it <b>is</b> a classifier: softmax over its whole vocabulary (one class per token, tens of thousands to a few hundred thousand) to predict the next token, applied in a loop.</p></div>
@@ -48,7 +89,7 @@
   <div class="qa-a"><p>Text → <b>tokenisation</b> (token IDs) → <b>embedding</b> lookup + <b>position</b> → a stack of <b>Transformer blocks</b> (attention moves information between tokens) → <b>probabilities</b> over the vocabulary for the next token → sample/pick one → append it and repeat until a stop token. The knowledge lives in billions of weights, not a database of answers.</p></div>
 </article>
 
-<h2 id="training">Training</h2>
+<h3>Training</h3>
 <article class="qa" id="p8">
   <h3>P8. Name and contrast the three training stages.</h3>
   <div class="qa-a"><div class="tablewrap"><table class="small"><tr><th>Stage</th><th>Data</th><th>Signal</th><th>What it changes</th></tr>
@@ -62,7 +103,7 @@
   <div class="qa-a"><p>Instead of training from scratch, take a <b>base model</b> already trained on large data (text, images, audio) and <b>adapt</b> it by continuing training on a smaller, task-specific dataset (e.g. GPT → ChatGPT). It needs far less data and compute and reuses general knowledge. Uses: information extraction, image captioning, question answering, sentiment analysis.</p></div>
 </article>
 
-<h2 id="trust">Trust, limits and ethics</h2>
+<h3>Trust, limits and ethics</h3>
 <article class="qa" id="p10">
   <h3>P10. ChatGPT invented a detailed biography of a real lecturer. Give three reasons this happens, and five checks you'd apply.</h3>
   <div class="qa-a"><p><b>Why plausible but wrong:</b> (1) it's trained to <i>continue plausibly</i>: a biography-shaped sentence is a likely continuation, true or not; (2) style is easy but rare facts are thin: little text exists about most individuals, so style fills the gap; (3) there's no check against the world: the computation never compares the answer with a source.</p>
@@ -86,7 +127,7 @@
   <div class="qa-a"><p><b>Bias</b> (data and design choices); <b>privacy</b> (storage and training use vary by provider, plan and settings); <b>copyright</b> (contested; differs between jurisdictions); <b>academic integrity</b> (follow University guidance; don't pass off AI output or generate fake data); <b>energy</b> (estimates vary widely; state the uncertainty); <b>over-reliance</b> (fluent output invites unearned trust).</p></div>
 </article>
 
-<h2 id="images">Image generation and prompting</h2>
+<h3>Image generation and prompting</h3>
 <article class="qa" id="p15">
   <h3>P15. Compare VAEs, GANs and diffusion models.</h3>
   <div class="qa-a"><ul>

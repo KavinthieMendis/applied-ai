@@ -13,6 +13,7 @@
 <h1>Neural networks tutorial: questions &amp; answers</h1>
 <p class="lede">Forward propagation by hand, then the notebook: a dense network on Fashion-MNIST, hyperparameter tuning, and a small regression network that predicts tomorrow's temperature.</p>
 <p class="small muted">Sheet: <code>weeks/week-08-neural-networks/tutorial/Tutorial-08-Neural-Networks.pdf</code>; notebook <code>Tutorial_ANN.ipynb</code> (Google Colab). The notebook calls it “MNIST” but loads <b>Fashion-MNIST</b> (clothing images). Training answers describe typical behaviour: your exact numbers depend on the run.</p>
+<div class="callout recap"><b>Checked against the official solutions</b><p>The module's own solutions (previous year, identical notebook code) are in <code>weeks/week-08-neural-networks/tutorial/solutions/</code>: <code>Tutorial-08-solutions.pdf</code> and <code>Tutorial_ANN_solutions.ipynb</code>. Answers below agree with them; where the official run's numbers are quoted, they come from that notebook.</p></div>
 <span class="qa-intro-end"></span>
 
 <h2 id="hand">Part 1: Forward propagation by hand</h2>
@@ -51,25 +52,30 @@
 </article>
 <article class="qa" id="n3">
   <h3>Q3. At epoch 10, is validation accuracy higher or lower than training accuracy? Why?</h3>
-  <div class="qa-a"><p>Typically <b>lower</b>: on a standard run, training accuracy reaches about 0.91 by epoch 10 while validation (here the test set is used for validation) sits around 0.88. The network is optimised on the training images, so it fits them slightly better than images it has never seen. The gap is the start of <b>overfitting</b> (generalisation error). If your run shows the opposite on some epoch, that's noise, not a rule.</p></div>
+  <div class="qa-a"><p><b>Lower.</b> Official answer: during training the model only sees the training images, so its accuracy on them is usually higher; it never sees the validation images, which is exactly why they give an estimate of accuracy on new data.</p>
+<p>Expect modest numbers. This notebook feeds <b>raw 0–255 pixels</b> (it never divides by 255), which makes training noisy: the official run's validation accuracy was 0.74 after epoch 1 and 0.79 after epoch 2, with <b>test accuracy 0.807</b> after 10 epochs. If your run occasionally shows validation above training on an epoch, that's noise from the unnormalised inputs, not a rule.</p></div>
 </article>
 <article class="qa" id="n4">
   <h3>Q4. Could accuracy improve? What happens with more epochs?</h3>
-  <div class="qa-a"><p>Training accuracy and loss keep improving with more epochs, but validation accuracy flattens out and validation loss usually starts to <b>rise</b>. More epochs mainly increase overfitting rather than real performance. Better ways to improve: tune the learning rate, add regularisation (dropout, early stopping), change the architecture (more units/layers in moderation, or a <b>CNN</b>, which suits images: week 9), normalise pixels to [0, 1], or augment the data.</p></div>
+  <div class="qa-a"><p><b>Yes, it can be improved, and more epochs is likely to help here.</b> That's the official answer. After only 10 epochs on unnormalised pixels the curves are still climbing, so this model is <i>under</i>-trained rather than overfitted (the official example reaches ≈ 0.84 validation/test with 100 epochs and a smaller learning rate; see the tasks below).</p>
+<p>The general caveat still holds: keep watching the <i>validation</i> curve. Once it flattens while training accuracy keeps rising (≈ 0.95 vs 0.84 in the official run), extra epochs only add overfitting. Other improvements: normalise pixels to [0, 1] (<code>train_images / 255.0</code>), tune the learning rate, use dropout/early stopping, or switch to a CNN (week 9).</p></div>
 </article>
 <article class="qa" id="n5">
   <h3>Q5. Did the model predict the first 5 test images correctly? Which had the lowest confidence and why?</h3>
-  <div class="qa-a"><p>The first five test labels are Ankle boot, Pullover, Trouser, Trouser, Shirt. A typical run gets all five (or four of five) right with high confidence on the boot and trousers. The least confident is usually the <b>Shirt</b>. Shirts look similar to T-shirts/tops, pullovers and coats at 28 × 28 greyscale, so probability mass spreads across those classes. Trousers and footwear have distinctive shapes. Your exact probabilities will differ.</p></div>
+  <div class="qa-a"><p>Correct predictions are drawn in blue, wrong ones in red. The first five test labels are Ankle boot, Pullover, Trouser, Trouser, Shirt. The one with the lowest confidence is the <b>Shirt</b> (official answer), because the network also gives probability to the related classes T-shirt/top, Pullover and Coat. Shirts look similar to T-shirts/tops, pullovers and coats at 28 × 28 greyscale, so probability mass spreads across those classes. Trousers and footwear have distinctive shapes. Your exact probabilities will differ.</p></div>
 </article>
 <article class="qa" id="n6">
   <h3>Tasks 1–4. Hyperparameter search: which changes helped?</h3>
   <p>Epochs (50, 100), learning rate (0.01, 0.0001), dense units (256), an extra Dense layer.</p>
-  <div class="qa-a"><ul>
-    <li><b>More epochs (50/100)</b>: training accuracy climbs towards 0.97+, validation peaks early (about 0.89–0.90) then stalls or drops while validation loss rises. Overfitting, not improvement.</li>
-    <li><b>Learning rate 0.01</b>: faster but noisier; can be slightly worse or unstable. <b>0.0001</b>: very slow, so after 10 epochs it's still behind; it needs many more epochs.</li>
-    <li><b>256 units</b>: small gain at most, with more parameters (≈ 203k) and more overfitting risk.</li>
-    <li><b>Extra Dense layer</b> (e.g. 64 or 128 units with ReLU, placed before the 10-unit output): little change on this problem; more capacity ≠ better. Don't put an activation on the final layer, because the loss uses <code>from_logits=True</code>.</li>
-  </ul><p>The usual conclusion: the dense network plateaus around 88–90% on Fashion-MNIST; the biggest jumps come from switching to a CNN (next week), not from tuning a dense net.</p></div>
+  <div class="qa-a">
+    <p><b>Official example solution:</b> about <b>100 epochs</b> (more may help further), a <b>learning rate of 0.00001</b>, and <b>256 units</b> in the dense layer gave training accuracy ≈ 0.95, validation ≈ 0.84 and test ≈ 0.84. The solution notes these settings “are not exhaustive and there may be a better combination”.</p>
+    <ul>
+      <li><b>Why a smaller learning rate helped:</b> with raw 0–255 inputs, the weighted sums are huge and a rate of 0.001 or 0.01 makes the weight updates jump around. A smaller rate (or, better, normalising pixels) steadies training. A rate that's too small with too few epochs is just slow, which is why it pairs with 100 epochs.</li>
+      <li><b>More epochs:</b> validation keeps improving for a while, then flattens while training accuracy keeps climbing. That widening gap (0.95 vs 0.84) is overfitting, so stop near the validation peak.</li>
+      <li><b>More units (256) / an extra Dense layer</b>: small changes at most; more capacity also means more overfitting risk. Don't put an activation on the final layer (the loss uses <code>from_logits=True</code>).</li>
+    </ul>
+    <p>A dense network on Fashion-MNIST tops out in the high 80s; the big jump comes from normalising inputs and switching to a CNN (week 9).</p>
+  </div>
 </article>
 
 <h2 id="reg">Part 3: Notebook · Regression (temperature)</h2>
@@ -83,7 +89,7 @@
 <pre><code>from sklearn.metrics import mean_squared_error
 mse = mean_squared_error(y_test, predicted_temp)
 print(f"Test MSE: {mse:.3f}  (RMSE {mse**0.5:.2f} °C)")</code></pre>
-    <p>Expect a small value (well under 1–2 °C², depending on the run), because the series is smooth with little noise. Report RMSE too, since it's in °C and easier to interpret.</p>
+    <p>The official run printed <b>MSE ≈ 0.394</b> (RMSE ≈ 0.63 °C). Yours will be close but not identical. Report RMSE too: it's in °C and easier to interpret.</p>
   </div>
 </article>
 <article class="qa" id="n9">

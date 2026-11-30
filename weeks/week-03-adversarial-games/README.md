@@ -18,3 +18,9 @@
 ## Notes
 
 - Tutorials run the week *before* each lecture's practice, so this week's tutorial practises the week-2 search lecture.
+
+## Imported from the previous cohort (upstream)
+
+From [saadmaz/IIT-L6-Year4](https://github.com/saadmaz/IIT-L6-Year4) (2025–26); see [`UPSTREAM.md`](../../UPSTREAM.md). Ours remain the standard where both exist.
+
+- `support/Guided-Tutorial-Search.pdf` — guided tutorial: BFS, DFS and A* on the Romania map, step by step

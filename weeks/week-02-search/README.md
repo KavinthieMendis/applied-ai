@@ -18,3 +18,9 @@
 ## Notes
 
 - Tutorial 2 arrived as `Tutorial_2 (3).zip`; its two files were extracted here and the zip removed (it is still in git history).
+
+## Imported from the previous cohort (upstream)
+
+From [saadmaz/IIT-L6-Year4](https://github.com/saadmaz/IIT-L6-Year4) (2025–26); see [`UPSTREAM.md`](../../UPSTREAM.md). Ours remain the standard where both exist.
+
+- `support/Guided-Tutorial-Google-Colab-and-Python.pdf` — guided tutorial: Google Colab, Python, AI libraries, AI coding assistants

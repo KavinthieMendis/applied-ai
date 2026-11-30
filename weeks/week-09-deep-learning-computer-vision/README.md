@@ -18,3 +18,9 @@
 ## Notes
 
 - Downloaded as `Applied_AI_Nov_26_final.pdf` (lecture date 26 Nov).
+
+## Imported from the previous cohort (upstream)
+
+From [saadmaz/IIT-L6-Year4](https://github.com/saadmaz/IIT-L6-Year4) (2025–26); see [`UPSTREAM.md`](../../UPSTREAM.md). Ours remain the standard where both exist.
+
+- `support/Guided-Tutorial-Computer-Vision.pdf` — guided tutorial: deep learning, CNN components, convolution and pooling by hand, a small Keras CNN
