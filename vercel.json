@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "redirects": [
+    { "source": "/", "destination": "/explainers/index.html", "permanent": false },
+    { "source": "/explainers", "destination": "/explainers/index.html", "permanent": false },
+    { "source": "/explainers/", "destination": "/explainers/index.html", "permanent": false }
+  ]
+}
